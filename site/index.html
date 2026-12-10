@@ -154,6 +154,26 @@ tfoot td{font-weight:700;border-top:2px solid var(--shoal);border-bottom:0}
 .sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:.5rem;vertical-align:-1px}
 tr.hl td{background:color-mix(in srgb,var(--signal) 10%,transparent)}
 .bar{height:6px;border-radius:3px;background:var(--grid);overflow:hidden;min-width:60px}.bar i{display:block;height:100%;border-radius:3px}
+/* calendario y francos */
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal .dh{font-size:.75rem;color:var(--mist);text-align:center;padding:.1rem 0 .2rem}
+.cday{display:flex;flex-direction:column;gap:3px;align-items:stretch;text-align:left;min-height:100px;padding:.35rem;border:1px solid var(--grid);border-radius:9px;background:var(--abyss);cursor:pointer;color:inherit;font:inherit}
+.cday:hover{border-color:var(--mist)}.cday.sel{border-color:var(--signal);box-shadow:inset 0 0 0 1px var(--signal)}.cday.we{background:color-mix(in srgb,var(--abyss) 70%,var(--shoal))}
+.cday .cd{font-size:.8rem;color:var(--mist);font-variant-numeric:tabular-nums}.cday.hoy .cd{color:var(--signal);font-weight:700}
+.cs{display:flex;align-items:center;gap:.3rem;font-size:.74rem;line-height:1.25;padding:.1rem .3rem;border-radius:5px;background:color-mix(in srgb,var(--c) 20%,transparent);white-space:nowrap;overflow:hidden}
+.cs i{flex:none;width:7px;height:7px;border-radius:2px;background:var(--c)}.cs em{font-style:normal;color:var(--mist);margin-left:auto;padding-left:.2rem}
+.cday .more{font-size:.72rem;color:var(--mist)}.cblank{min-height:100px}
+@media(max-width:600px){.cday,.cblank{min-height:58px;padding:.25rem}.cday{flex-direction:row;flex-wrap:wrap;align-content:flex-start;gap:2px}.cday .cd{width:100%}.cs{font-size:0;padding:0;background:none;gap:0}.cs i{width:9px;height:9px}.cs em,.cday .more{display:none}}
+table.fr th.d,table.fr td.d{padding:0;text-align:center;width:26px;min-width:26px;border-left:1px solid var(--grid)}
+table.fr th.d{padding:.3rem 0;font-size:.7rem;line-height:1.15}table.fr .we{background:color-mix(in srgb,var(--deep) 55%,var(--abyss))}table.fr th.hoy{color:var(--signal)}
+table.fr td.d button{display:block;width:100%;height:42px;border:0;background:none;cursor:pointer;color:var(--mist);font:inherit;font-size:.75rem;font-weight:700;padding:0}
+table.fr td.d button:hover{box-shadow:inset 0 0 0 1px var(--mist)}table.fr td.e button{background:var(--signal);color:var(--signal-ink)}table.fr td.f button{background:var(--ok);color:#04210f}
+table.fr td.hoy{box-shadow:inset 2px 0 0 var(--signal)}table.fr .g{opacity:.8;font-size:.62rem;font-weight:600}
+table.fr .nm{position:sticky;left:0;z-index:2;background:var(--deep);min-width:12.5em;box-shadow:1px 0 0 var(--shoal)}table.fr th.nm{z-index:3}
+table.fr select{padding:.15rem .35rem;font-size:.78rem;width:auto;margin-top:.2rem;border-radius:6px}
+table.fr td.l button{background:var(--warn);color:#211400}table.fr td.p button{background:color-mix(in srgb,var(--s1) 22%,transparent);color:var(--foam)}
+table.fr .embs{display:flex;flex-wrap:wrap;gap:3px;margin-top:.3rem}.ech{border:1px solid var(--shoal);background:var(--abyss);color:var(--foam);border-radius:999px;font:inherit;font-size:.72rem;padding:.1rem .5rem;cursor:pointer;white-space:nowrap}.ech:hover{border-color:var(--mist)}.ech.add{color:var(--signal);border-style:dashed}
+table.fr td.s button{background:var(--mist);color:var(--abyss)}.tag.ok{border-color:var(--ok);color:var(--ok)}
 </style>
 
 <header class="top">
@@ -162,6 +182,7 @@ tr.hl td{background:color-mix(in srgb,var(--signal) 10%,transparent)}
     <nav class="tabs" id="tabs">
       <a href="#panel" data-v="panel">Panel</a>
       <a href="#salidas" data-v="salidas">Salidas</a>
+      <a href="#calendario" data-v="calendario">Calendario</a>
       <a href="#flota" data-v="flota">Embarcaciones</a>
       <a href="#personal" data-v="personal">Tripulantes</a>
       <a href="#contratos" data-v="contratos">Contratos</a>
@@ -527,12 +548,12 @@ async function boot(){
 const F = { anio:String(new Date().getFullYear()), mes:'', emb:'', cliente:'', persona:'', q:'' };
 function view(){ const h = (location.hash||'#panel').slice(1); const [v, a] = h.split('-'); return {v: v||'panel', a: h.slice(v.length+1)}; }
 addEventListener('hashchange', () => { render(); scrollTo(0,0); });
-function render(){ CANON.clear(); CONTR = null; AMORT = null; if(S.ready && !MIGR){ MIGR = true; setTimeout(migrarTodo, 400); }
+function render(){ CANON.clear(); CONTR = null; AMORT = null; DIAS_P = null; if(S.ready && !MIGR){ MIGR = true; setTimeout(migrarTodo, 400); }
   if(!S.ready) return;
   const {v, a} = view();
-  document.querySelectorAll('#tabs a').forEach(x => x.classList.toggle('on', x.dataset.v===v || (v==='editar' && x.dataset.v==='salidas') || (v==='barco' && x.dataset.v==='flota')));
+  document.querySelectorAll('#tabs a').forEach(x => x.classList.toggle('on', x.dataset.v===v || (v==='editar' && x.dataset.v==='salidas') || (v==='barco' && x.dataset.v==='flota') || (v==='francos' && x.dataset.v==='calendario')));
   const app = $('#app');
-  const views = {panel:vPanel, salidas:vSalidas, nueva:()=>vForm(null), editar:()=>vForm(a), flota:vFlota, barco:()=>vBarco(decodeURIComponent(a)), tripulacion:vPersonal, personal:vPersonal, informes:vInformes, contratos:vContratos, analisis:vAnalisis, ajustes:vAjustesD};
+  const views = {panel:vPanel, salidas:vSalidas, nueva:()=>vForm(null), editar:()=>vForm(a), flota:vFlota, barco:()=>vBarco(decodeURIComponent(a)), tripulacion:vPersonal, personal:vPersonal, informes:vInformes, contratos:vContratos, analisis:vAnalisis, calendario:vCalendario, francos:vFrancos, ajustes:vAjustesD};
   (views[v]||vPanel)(app);
 }
 function yearSel(id, val){ return `<label>Año<select id="${id}">${years().map(y=>`<option ${y===val?'selected':''}>${y}</option>`).join('')}</select></label>`; }
@@ -714,8 +735,8 @@ function vForm(id){
   if(id && !ed){ $('#app').innerHTML = '<div class="empty">Esa salida ya no existe. <a href="#salidas">Volver a salidas</a></div>'; return; }
   const last = allSalidas()[0];
   const s = ed ? structuredClone(ed) : { emb: last?.emb || 'Bernardo', contrato:'', cliente:'', tarea:'', regimen: cfg().regimenDefault, capitan:'', jefeMaq:'', marineros:[], tramos:[] };
-  const days = ed ? [{fecha:ed.fecha, tramos:ed.tramos?.length?ed.tramos:[{z:'',a:''}]}] : [{fecha:today(), tramos:[{z:'08:00',a:''}]}];
-  const mars = [...(s.marineros||[])]; while(mars.length<4) mars.push('');
+  const days = ed ? [{fecha:ed.fecha, tramos:ed.tramos?.length?ed.tramos:[{z:'',a:''}]}] : [{fecha:(()=>{ let f = ''; try{ f = sessionStorage.getItem('hydra-nueva-fecha')||''; sessionStorage.removeItem('hydra-nueva-fecha'); }catch(e){} return f || today(); })(), tramos:[{z:'08:00',a:''}]}];
+  const spotS = new Set((s.spot||[]).map(x=>norm(x))); const mars = [...(s.marineros||[])]; while(mars.length<4) mars.push('');
   const app = $('#app');
   const dl = (id, arr) => `<datalist id="${id}">${arr.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`;
   app.innerHTML = `<form class="form" id="frm" autocomplete="off">
@@ -726,6 +747,7 @@ function vForm(id){
     <label>Embarcación<input id="iEmb" list="dlEmb" value="${esc(s.emb)}" required></label>
     <label>Cliente<input id="iCli" list="dlCli" value="${esc(s.cliente)}"></label>
     <label>Contrato<input id="iCon" list="dlCon" value="${esc(s.contrato)}"></label>
+    <label>Convenio de francos<select id="iCv"><option value="">Automático según contrato</option>${Object.entries(CONVENIOS).map(([k,c])=>`<option value="${k}" ${s.convenio===k?'selected':''}>${c.nombre}</option>`).join('')}</select></label>
     <label>Régimen horario (para extras)<select id="iReg">${(cfg().regimenes||[]).map(r=>`<option value="${esc(r.id)}" ${r.id===(s.regimen||cfg().regimenDefault)?'selected':''}>${esc(r.nombre)} · ${esc(r.ini)}–${esc(r.fin)}</option>`).join('')}</select></label>
   </div><label style="margin-top:.8rem">Tarea<textarea id="iTar" placeholder="Ej.: movimiento de boya 14 V, batimetría canal del Toro">${esc(s.tarea)}</textarea></label></section>
   <section class="panel"><div class="head" style="margin-bottom:.6rem"><h2>${ed?'Día y horarios':'Días y horarios'}</h2>${ed?'':`<div class="ctrls"><button type="button" class="btn sm" id="addDay">+ Agregar día</button><button type="button" class="btn sm" id="rng">Agregar rango de días…</button></div>`}</div>
@@ -738,6 +760,7 @@ function vForm(id){
     <label>Tripulación (cantidad)<input id="iTrip" type="number" min="0" inputmode="numeric" value="${esc(s.tripulacion??'')}" placeholder="auto"></label>
     <label>Viandas<input id="iVia" type="number" min="0" inputmode="numeric" value="${esc(s.viandas??'')}" placeholder="0"></label>
   </div><p class="note" style="margin-top:.6rem">Un nombre por casillero. La tripulación (cantidad) se calcula sola si queda vacía.</p>
+  <div id="embEst"></div>
   <label style="margin-top:.8rem">Extras marinero (detalle libre)<input id="iExM" value="${esc(s.extrasMarinero||'')}" placeholder="Ej.: Dil x4, Villafañe y Zambrano x4"></label></section>
   <section class="panel"><h2 style="margin-bottom:.8rem">Costos, facturación y notas</h2><div class="fgrid">
     <label>Precio litro combustible<input id="iPre" type="number" step="0.01" inputmode="decimal" value="${esc(s.precioLt??'')}" placeholder=""><span class="note" id="preNote"></span></label>
@@ -765,11 +788,11 @@ function vForm(id){
   };
   const base = () => ({ emb:$('#iEmb').value.trim(), cliente:$('#iCli').value.trim(), contrato:$('#iCon').value.trim(), regimen:$('#iReg').value, tarea:$('#iTar').value.trim(), ...Object.fromEntries(PUESTOS.map(([k])=>[k, $('#p_'+k).value.trim()])), marineros:[...document.querySelectorAll('.iMarN')].map(x=>x.value.trim()).filter(Boolean), tripulacion:$('#iTrip').value===''?null:+$('#iTrip').value, viandas:$('#iVia').value===''?null:+$('#iVia').value, extrasMarinero:$('#iExM').value.trim(), precioLt:$('#iPre').value===''?null:+$('#iPre').value, costoTrip:$('#iCT').value===''?null:+$('#iCT').value, horasMotor:$('#iHM').value===''?null:+$('#iHM').value, fFact:$('#iFF').value, fPago:$('#iFP').value, adicional:$('#iAd').value.trim(), noFact:$('#iNF').checked, obs:$('#iObs').value.trim() });
   const cleanTr = tr => (tr||[]).filter(t=>t && (t.z||t.a)).map(t=>({z:t.z||'', a:t.a||''}));
-  const build = () => { const b = base(); return days.map(d => ({...b, fecha:d.fecha, tramos:cleanTr(d.tramos)})); };
+  const build = () => { const b = base(); b.convenio = $('#iCv').value; b.spot = crewOf(b).filter(n => spotS.has(norm(n))); return days.map(d => ({...b, fecha:d.fecha, tramos:cleanTr(d.tramos)})); };
   const upd = () => {
     const items = build(); let T = {h:0,e:0,l:0,c:0};
     items.forEach((it,i) => { const c = calc(it); T.h+=c.horas; T.e+=c.extra; T.l+=c.litros; T.c+=c.costoTotal; const el = document.querySelector(`[data-c="${i}"]`); if(el) el.innerHTML = it.fecha ? `${dow(it.fecha)} · <b>${hm(c.horasNav)} h</b> navegadas · extra <b>${hm(c.extra)}</b><br>${n0(c.litros)} l · ${money(c.costoTotal)}` : ''; });
-    const c0 = calc(items[0]||{});
+    embEstado(items[0]||{}, items.map(i=>i.fecha), spotS, upd); const c0 = calc(items[0]||{});
     $('#sum').innerHTML = `<div>${items.length>1?`<b>${items.length}</b> salidas · `:''}Marcha <b>${hm(T.h)} h</b></div><div>Extras <b>${hm(T.e)} h</b></div><div>Combustible <b>${n0(T.l)} l</b> <span class="muted">(${COMB[combOf(base().emb)].toLowerCase()} · ${n0(consumoOf(base().emb))} l/h)</span></div><div>Tripulación <b>${c0.trip}</b></div><div>Costo total <b>${money(T.c)}</b></div><button type="submit" class="btn pri">${ed?'Guardar cambios':items.length>1?`Guardar ${items.length} salidas`:'Guardar salida'}</button>`;
   };
   if(!ed){
@@ -866,8 +889,8 @@ function vPersonal(app){
     <div class="ctrls"><button class="btn" id="pTpl">Descargar planilla modelo</button><label class="btn" style="color:var(--foam)">Importar desde Excel<input type="file" id="pImp" accept=".xlsx,.xls,.csv" hidden></label><button class="btn" id="pX">Exportar padrón</button><button class="btn pri" id="pAdd">+ Agregar tripulante</button></div></div>
   <div id="pMsg"></div><div id="pForm"></div>
   <div class="kpis"><div class="kpi"><strong>${list.filter(p=>p.activo!==false).length}</strong><span>Tripulantes activos</span></div>${CARGOS.map(c=>[c,list.filter(p=>p.activo!==false&&norm(p.cargo)===norm(c)).length]).filter(x=>x[1]).slice(0,4).map(([c,n])=>`<div class="kpi"><strong>${n}</strong><span>${esc(c)}</span></div>`).join('')}</div>
-  ${list.length ? `<div class="scroll"><table><thead><tr><th>Nombre</th><th>Cargo</th><th>Categoría</th><th>DNI / CUIL</th><th>Libreta</th><th>Teléfono</th><th class="n">Salidas</th><th>Última salida</th><th>Estado</th></tr></thead><tbody>
-  ${list.map(p=>{ const st = stats.get(norm(p.nombre))||{n:0,last:''}; return `<tr class="pr" data-id="${esc(p.id)}" style="cursor:pointer"><td style="white-space:nowrap"><b>${esc(p.nombre)}</b></td><td>${esc(p.cargo||'')}</td><td>${esc(p.categoria||'')}</td><td class="t">${esc(p.dni||'')}</td><td class="t">${esc(p.libreta||'')}</td><td class="t">${esc(p.telefono||'')}</td><td class="n">${st.n||'–'}</td><td class="t">${fdate(st.last)}</td><td>${p.activo===false?'<span class="tag">Inactivo</span>':'<span class="tag o">Activo</span>'}</td></tr>`; }).join('')}
+  ${list.length ? `<div class="scroll"><table><thead><tr><th>Nombre</th><th>Cargo</th><th>Convenio</th><th>Categoría</th><th>DNI / CUIL</th><th>Libreta</th><th>Teléfono</th><th class="n">Salidas</th><th>Última salida</th><th>Estado</th></tr></thead><tbody>
+  ${list.map(p=>{ const st = stats.get(norm(p.nombre))||{n:0,last:''}; return `<tr class="pr" data-id="${esc(p.id)}" style="cursor:pointer"><td style="white-space:nowrap"><b>${esc(p.nombre)}</b></td><td>${esc(p.cargo||'')}</td><td>${convOf(p) ? esc(CONVENIOS[p.convenio].nombre) : '<span class="muted">–</span>'}</td><td>${esc(p.categoria||'')}</td><td class="t">${esc(p.dni||'')}</td><td class="t">${esc(p.libreta||'')}</td><td class="t">${esc(p.telefono||'')}</td><td class="n">${st.n||'–'}</td><td class="t">${fdate(st.last)}</td><td>${p.activo===false?'<span class="tag">Inactivo</span>':'<span class="tag o">Activo</span>'}</td></tr>`; }).join('')}
   </tbody></table></div>` : `<div class="panel empty">Todavía no hay tripulantes en el padrón. Agregalos uno por uno, importá una planilla de Excel, o creá el padrón a partir de las ${sueltos.length} personas que figuran en las salidas.</div>`}
   ${sueltos.length ? `<section class="sec panel"><h2 style="margin-bottom:.4rem">Personas en salidas que no están en el padrón</h2><p class="note" style="margin-bottom:.8rem">${sueltos.length} nombres. Se pueden sumar con un cargo sugerido: Capitán si figuró como capitán, Jefe de máquinas si figuró como jefe, Marinero en el resto. Si un nombre está repetido con otra escritura, primero unificalo con la herramienta de abajo.</p><div style="display:flex;flex-wrap:wrap;gap:.35rem;margin-bottom:.8rem">${sueltos.slice(0,80).map(p=>`<span class="chip" style="padding-right:.65rem">${esc(p)}</span>`).join('')}${sueltos.length>80?`<span class="note">y ${sueltos.length-80} más</span>`:''}</div><button class="btn pri" id="pFrom">Sumar ${sueltos.length} al padrón</button></section>` : ''}
   <section class="sec panel"><h2 style="margin-bottom:.4rem">Unificar nombres</h2><p class="note" style="margin-bottom:.8rem">En el Excel un mismo tripulante aparece escrito de varias formas («Pérez», «Juan Pérez»). Elegí el nombre a reemplazar y el correcto: se corrige en todas las salidas. Cuando una celda tenía dos personas («Juan Pérez - Ana Gómez») el programa ya las cuenta por separado.</p>
@@ -886,6 +909,9 @@ function vPersonal(app){
       <label>Teléfono<input id="pT" value="${esc(e.telefono||'')}"></label>
       <label>Correo<input id="pE" type="email" value="${esc(e.email||'')}"></label>
       <label>Fecha de ingreso<input id="pI" type="date" value="${esc(e.ingreso||'')}"></label>
+      <label>Convenio de francos<select id="pCv"><option value="">Sin convenio</option>${Object.entries(CONVENIOS).map(([k,c])=>`<option value="${k}" ${e.convenio===k?'selected':''}>${c.nombre}</option>`).join('')}</select></label>
+      <label>Contar francos desde<input id="pCd" type="date" value="${esc(e.convenioDesde||'')}" title="Vacío = la fecha general del planificador de francos"></label>
+      <label>Saldo inicial de francos<input id="pSi" type="number" step="0.1" value="${esc(e.saldoIni??'')}" placeholder="0"></label>
       <label style="display:flex;gap:.5rem;align-items:center;align-self:end;padding-bottom:.6rem"><input type="checkbox" id="pAct" ${e.activo===false?'':'checked'}> Activo</label></div>
       <label>Notas<input id="pNo" value="${esc(e.notas||'')}"></label>
       <div class="ctrls"><button class="btn pri">Guardar</button><button type="button" class="btn" id="pCan">Cancelar</button>${p?'<button type="button" class="btn del" id="pDel">Eliminar del padrón</button>':''}</div><div id="pCf"></div>
@@ -894,7 +920,7 @@ function vPersonal(app){
     if(p) $('#pDel').onclick = () => { $('#pCf').innerHTML = `<div class="confirm">¿Eliminar a ${esc(p.nombre)} del padrón? Sus salidas no se tocan. <button type="button" class="btn sm del" id="pOk">Sí, eliminar</button></div>`; $('#pOk').onclick = async () => { await del('personal', p.id); toast('Eliminado del padrón'); render(); }; };
     $('#pf').onsubmit = async ev => { ev.preventDefault(); const nombre = $('#pN').value.trim(); if(!nombre) return;
       const dup = rosterOf(nombre); if(dup && (!p || dup.id!==p.id)){ toast('Ya existe un tripulante con ese nombre'); return; }
-      const rec = strip2({id: p?.id || 'p-'+slug(nombre), nombre, cargo:$('#pC').value.trim(), categoria:$('#pCat').value.trim(), dni:$('#pD').value.trim(), libreta:$('#pL').value.trim(), telefono:$('#pT').value.trim(), email:$('#pE').value.trim(), ingreso:$('#pI').value, notas:$('#pNo').value.trim(), activo:$('#pAct').checked});
+      const rec = strip2({...(p||{}), id: p?.id || 'p-'+slug(nombre), nombre, cargo:$('#pC').value.trim(), categoria:$('#pCat').value.trim(), dni:$('#pD').value.trim(), libreta:$('#pL').value.trim(), telefono:$('#pT').value.trim(), email:$('#pE').value.trim(), ingreso:$('#pI').value, notas:$('#pNo').value.trim(), convenio:$('#pCv').value, convenioDesde:$('#pCd').value, saldoIni:$('#pSi').value==='' ? '' : +$('#pSi').value, activo:$('#pAct').checked});
       await put('personal', rec);
       if(p && norm(p.nombre)!==norm(nombre)){ const a = p.nombre; for(const s of [...S.salidas.values()]) if(crewOf(s).some(x=>norm(x)===norm(a))) await put('salidas', renameIn(s, a, nombre)); }
       toast('Tripulante guardado'); render(); };
@@ -922,6 +948,151 @@ function vPersonal(app){
   const bf = $('#pFrom'); if(bf) bf.onclick = async () => { bf.disabled = true; let n=0; const roles = new Map(); for(const [pk,pt] of PUESTOS) for(const s of S.salidas.values()) splitNames(s[pk]).forEach(x => { const k = norm(canon(x)); if(!roles.has(k)) roles.set(k, pt); });
     for(const p of sueltos){ await put('personal', {id:'p-'+slug(p), nombre:p, cargo:roles.get(norm(p))||'Marinero', activo:true}); n++; } toast(`${n} tripulantes sumados al padrón`); render(); };
 }
+
+/* ---------- CALENDARIO de salidas y planificador de FRANCOS ---------- */
+const CONVENIOS = {'21x21':{nombre:'21x21', sale:1, trabaja:1, finde:true}, 'baliz':{nombre:'BALIZAMIENTO LaV', sale:0.6, trabaja:0.4, finde:false}, 'spot':{nombre:'SPOT', sale:0, trabaja:0, finde:false}};
+const FR_DESDE = '2026-11-01';
+const convOf = p => p && CONVENIOS[p.convenio] ? p.convenio : '';
+/* convenio de una salida: el elegido en la salida o, si no, BALIZAMIENTO LaV para balizamiento y 21x21 para el resto */
+const salConv = s => CONVENIOS[s.convenio] ? s.convenio : (/baliz/.test(fold(s.contrato)) || s.regimen==='bal' ? 'baliz' : '21x21');
+const nf1 = new Intl.NumberFormat('es-AR',{maximumFractionDigits:1});
+const fr1 = v => nf1.format(Math.round((v||0)*10)/10);
+const ymdOf = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const addD = (f, n) => { const [y,m,d] = f.split('-').map(Number); return ymdOf(new Date(y, m-1, d+n)); };
+const wdOf = f => { const [y,m,d] = f.split('-').map(Number); return new Date(y, m-1, d).getDay(); };
+const DOW3 = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+var DIAS_P = null;
+function diasPersona(){ if(DIAS_P) return DIAS_P; DIAS_P = new Map();
+  for(const s of S.salidas.values()){ if(!s.fecha) continue; for(const p of crewOf(s)){ const k = norm(p); if(!DIAS_P.has(k)) DIAS_P.set(k, new Map()); const m = DIAS_P.get(k); if(!m.has(s.fecha)) m.set(s.fecha, []); m.get(s.fecha).push(s); } }
+  return DIAS_P; }
+function frDesde(p){ return p.convenioDesde || cfg().francos?.desde || FR_DESDE; }
+function embarquesDe(p){ return (p.embarques||[]).filter(e => e.desde).map((e, i) => ({...e, i, hasta: e.hasta || '9999-12-31', conv: CONVENIOS[e.convenio] ? e.convenio : (convOf(p) || 'baliz')})).sort((a,b)=>a.desde.localeCompare(b.desde)); }
+function frCtx(p){ return {k: norm(p.nombre), dias: diasPersona().get(norm(p.nombre)) || new Map(), tom: new Set(p.francos||[]), hoy: today(), embs: embarquesDe(p), desde: frDesde(p)}; }
+/* un día: a bordo según libreta (embarco–desembarco), salidas de ese día y franco marcado.
+   Genera lo mayor entre el día de libreta (21x21: 1 · LaV: 0,4 de lunes a viernes) y el valor de la salida según SU convenio (21x21: 1 · LaV: 0,6). */
+function frDia(f, x){ const sal = x.dias.get(f) || null, emb = !!sal, per = x.embs.find(e => f>=e.desde && f<=e.hasta) || null, fr = !emb && x.tom.has(f); let g = 0, base = 0, sv = 0;
+  if(f>=x.desde && f<=x.hoy && !fr){ if(per){ const c = CONVENIOS[per.conv], w = wdOf(f); base = c.finde || (w>=1 && w<=5) ? c.trabaja : 0; }
+    if(emb) sv = Math.max(0, ...sal.filter(s => !esSpot(s, x.k)).map(s => CONVENIOS[salConv(s)].sale)); g = Math.max(base, sv); }
+  return {emb, fr, g, per, sal}; }
+const esSpot = (s, k) => (s.spot||[]).some(n => norm(n)===k);
+const embarqueEn = (p, f) => p ? embarquesDe(p).find(e => f>=e.desde && f<=e.hasta) || null : null;
+function frRango(a, b, x){ const r = {emb:0, bordo:0, gen:0, tom:0}; for(let f = a; f<=b; f = addD(f,1)){ const d = frDia(f, x); if(d.emb) r.emb++; if(d.emb || d.per) r.bordo++; if(d.fr) r.tom++; r.gen += d.g; } return r; }
+function frSaldo(p, hasta, x){ x = x || frCtx(p); const r = hasta>=x.desde ? frRango(x.desde, hasta, x) : {gen:0, tom:0}; return (+p.saldoIni||0) + r.gen - r.tom; }
+const CAL = { ym: today().slice(0,7), dia:'', emb:'', persona:'', conv:'*', q:'' };
+const ymAdd = (ym, n) => { const [y,m] = ym.split('-').map(Number); const d = new Date(y, m-1+n, 1); return d.getFullYear()+'-'+pad(d.getMonth()+1); };
+const ymLabel = ym => MESES[+ym.slice(5,7)-1] + ' ' + ym.slice(0,4);
+const horario = s => { const t = s.tramos||[]; const z = t[0]?.z, a = t[t.length-1]?.a; return z ? z + (a ? '–' + a : '') : ''; };
+function calHead(modo){ return `<div class="head"><div><h1>Calendario</h1><p>${modo==='francos' ? 'Planificador de francos: embarques de libreta de cada tripulante, sus salidas y los francos que va acumulando según el convenio. Tocá un día libre para marcarlo como franco.' : 'Cada día del mes con las lanchas que salieron y su tripulación. Tocá un día para ver el detalle.'}</p></div>
+    <div class="ctrls"><div class="pill"><button data-h="calendario" class="${modo==='francos'?'':'on'}">Salidas por día</button><button data-h="francos" class="${modo==='francos'?'on':''}">Francos del personal</button></div></div></div>
+  <div class="ctrls" style="margin-bottom:1rem;align-items:flex-end"><button class="btn" id="cPrev" aria-label="Mes anterior">‹</button>
+    <label>Mes<select id="cMes">${MESES.map((m,i)=>`<option value="${pad(i+1)}" ${pad(i+1)===CAL.ym.slice(5,7)?'selected':''}>${m}</option>`).join('')}</select></label>
+    <label>Año<select id="cAnio">${[...new Set([...years(), CAL.ym.slice(0,4)])].sort().reverse().map(y=>`<option ${y===CAL.ym.slice(0,4)?'selected':''}>${y}</option>`).join('')}</select></label>
+    <button class="btn" id="cNext" aria-label="Mes siguiente">›</button><button class="btn" id="cHoy">Hoy</button><span id="cExtra" style="display:contents"></span></div>`; }
+function calNav(again){ document.querySelectorAll('.pill [data-h]').forEach(b => b.onclick = () => { location.hash = b.dataset.h; });
+  const go = ym => { CAL.ym = ym; CAL.dia = ''; again(); };
+  $('#cPrev').onclick = () => go(ymAdd(CAL.ym, -1)); $('#cNext').onclick = () => go(ymAdd(CAL.ym, 1)); $('#cHoy').onclick = () => go(today().slice(0,7));
+  $('#cMes').onchange = $('#cAnio').onchange = () => go($('#cAnio').value + '-' + $('#cMes').value); }
+function vCalendario(app){ if(!CAL.init){ CAL.init = true; const ms = [...S.salidas.values()].map(s => (s.fecha||'').slice(0,7)).filter(Boolean); if(ms.length && !ms.includes(CAL.ym)){ const prev = ms.filter(x => x<=CAL.ym).sort().pop(); CAL.ym = prev || ms.sort().pop(); } }
+  const ym = CAL.ym, [y,m] = ym.split('-').map(Number), nd = new Date(y, m, 0).getDate(), off = (new Date(y, m-1, 1).getDay()+6)%7, hoy = today();
+  const pk = norm(CAL.persona);
+  const list = [...S.salidas.values()].filter(s => s.fecha?.startsWith(ym) && (!CAL.emb || norm(s.emb)===norm(CAL.emb)) && (!pk || crewOf(s).some(p => norm(p)===pk)));
+  const byD = new Map(); list.forEach(s => { if(!byD.has(s.fecha)) byD.set(s.fecha, []); byD.get(s.fecha).push(s); });
+  byD.forEach(l => l.sort((a,b)=>(toMin(a.tramos?.[0]?.z)??9999)-(toMin(b.tramos?.[0]?.z)??9999) || String(a.emb).localeCompare(b.emb)));
+  if(!CAL.dia || !CAL.dia.startsWith(ym)) CAL.dia = hoy.startsWith(ym) ? hoy : ([...byD.keys()].sort()[0] || ym+'-01');
+  const gente = new Set(); list.forEach(s => crewOf(s).forEach(p => gente.add(norm(p))));
+  let cells = DOW3.map(d => `<div class="dh">${d}</div>`).join('') + '<div class="cblank"></div>'.repeat(off);
+  for(let d = 1; d<=nd; d++){ const f = ym+'-'+pad(d), l = byD.get(f)||[], w = wdOf(f);
+    cells += `<button type="button" class="cday${f===hoy?' hoy':''}${f===CAL.dia?' sel':''}${w===0||w===6?' we':''}" data-f="${f}" title="${esc(fdate(f))}: ${l.length ? l.length + (l.length===1?' salida':' salidas') : 'sin salidas'}"><span class="cd">${d}</span>${l.slice(0,4).map(s=>`<span class="cs" style="--c:${colorOf(s.emb)}"><i></i>${esc(s.emb)}<em>${crewOf(s).length||''}</em></span>`).join('')}${l.length>4?`<span class="more">+${l.length-4} más</span>`:''}</button>`; }
+  const embs = [...new Set(list.map(s => s.emb))].sort((a,b)=>String(a).localeCompare(b));
+  app.innerHTML = calHead('calendario') + `
+  <div class="kpis"><div class="kpi"><strong>${list.length}</strong><span>Salidas en ${esc(ymLabel(ym))}</span></div><div class="kpi"><strong>${byD.size}</strong><span>Días con salidas</span></div><div class="kpi"><strong>${gente.size}</strong><span>Tripulantes que salieron</span></div><div class="kpi"><strong>${embs.length}</strong><span>Embarcaciones</span></div></div>
+  <section class="panel"><div class="cal">${cells}</div>${embs.length ? `<div class="legend">${embs.map(e=>`<span><i class="dot" style="background:${colorOf(e)}"></i>${esc(e)}</span>`).join('')}<span class="muted">El número de cada renglón es la cantidad de tripulantes.</span></div>` : ''}</section>
+  <section class="sec panel" id="cDet"></section>`;
+  $('#cExtra').innerHTML = `${embSel('cEmb', CAL.emb)}<label>Tripulante<input id="cPer" list="dlCP" value="${esc(CAL.persona)}" placeholder="Todos"></label><datalist id="dlCP">${people().map(p=>`<option value="${esc(p)}">`).join('')}</datalist><button class="btn" id="cX">Exportar a Excel</button>`;
+  calNav(() => vCalendario(app));
+  $('#cEmb').onchange = () => { CAL.emb = $('#cEmb').value; vCalendario(app); };
+  $('#cPer').onchange = () => { CAL.persona = $('#cPer').value.trim(); vCalendario(app); };
+  const det = () => { const f = CAL.dia, l = byD.get(f)||[], dc = dow(f);
+    const francos = [...S.personal.values()].filter(p => (p.francos||[]).includes(f) && !(diasPersona().get(norm(p.nombre))||new Map()).has(f)).map(p => p.nombre).sort();
+    const nP = new Set(); l.forEach(s => crewOf(s).forEach(p => nP.add(norm(p))));
+    $('#cDet').innerHTML = `<h2 style="margin-bottom:.3rem">${esc(dc[0].toUpperCase()+dc.slice(1))} ${esc(fdate(f))}</h2><p class="note" style="margin-bottom:.9rem">${l.length ? `${l.length} ${l.length===1?'salida':'salidas'} · ${nP.size} tripulantes embarcados` : 'No hay salidas cargadas este día'}${CAL.emb||CAL.persona ? ' (con los filtros elegidos)' : ''}</p>
+      ${l.length ? `<div class="scroll"><table><thead><tr><th>Embarcación</th><th>Horario</th><th>Cliente</th><th>Contrato / tarea</th><th>Tripulación</th><th></th></tr></thead><tbody>${l.map(s=>`<tr><td style="white-space:nowrap"><i class="dot" style="background:${colorOf(s.emb)}"></i><b>${esc(s.emb)}</b></td><td class="t">${esc(horario(s))}</td><td>${esc(s.cliente||'')}</td><td>${esc(s.contrato||'')}${adicTag(s)} <span class="tag" title="Convenio de francos de la salida">${esc(CONVENIOS[salConv(s)].nombre)}</span></td><td>${crewCell(s)}</td><td><a class="btn sm" href="#editar-${esc(s.id)}">Abrir</a></td></tr>`).join('')}</tbody></table></div>` : ''}
+      ${francos.length ? `<p class="note" style="margin-top:.9rem"><b>De franco:</b> ${francos.map(esc).join(', ')}</p>` : ''}
+      <div class="ctrls" style="margin-top:.9rem"><a class="btn pri" href="#nueva" id="cNew">+ Nueva salida este día</a></div>`;
+    $('#cNew').onclick = () => { try{ sessionStorage.setItem('hydra-nueva-fecha', f); }catch(e){} };
+    document.querySelectorAll('.cday').forEach(b => b.classList.toggle('sel', b.dataset.f===f)); };
+  document.querySelectorAll('.cday').forEach(b => b.onclick = () => { CAL.dia = b.dataset.f; det(); });
+  det();
+  $('#cX').onclick = () => { const rows = [['Fecha','Día','Embarcación','Horario','Cliente','Contrato / tarea','Tripulantes','Tripulación']];
+    [...list].sort((a,b)=>a.fecha.localeCompare(b.fecha) || (toMin(a.tramos?.[0]?.z)??9999)-(toMin(b.tramos?.[0]?.z)??9999)).forEach(s => { const c = crewOf(s); rows.push([fdate(s.fecha), dow(s.fecha), s.emb||'', horario(s), s.cliente||'', s.contrato||'', c.length, c.join(' / ')]); });
+    exportBook(`Calendario de salidas ${ymLabel(ym)}.xlsx`, [['Salidas por día', rows]]); };
+}
+function vFrancos(app){ const ym = CAL.ym, [y,m] = ym.split('-').map(Number), nd = new Date(y, m, 0).getDate(), hoy = today();
+  const a = ym+'-01', b = ym+'-'+pad(nd), q = fold(CAL.q);
+  const dias = Array.from({length:nd}, (_, i) => ym+'-'+pad(i+1));
+  const conv = CAL.conv;
+  let gente = [...S.personal.values()].filter(p => p.nombre && (p.activo!==false || convOf(p) || (p.embarques||[]).length));
+  const activo = p => { const x = frCtx(p); return x.embs.some(e => e.desde<=b && e.hasta>=a) || frRango(a, b, x).emb > 0; };
+  gente = gente.filter(p => { const c = convOf(p); if(q && !fold(p.nombre).includes(q)) return false;
+    if(conv==='*') return c || activo(p); if(conv==='todos') return true; if(conv==='sin') return !c; return c===conv; });
+  gente.sort((p1,p2) => (convOf(p1)?0:1)-(convOf(p2)?0:1) || convOf(p1).localeCompare(convOf(p2)) || p1.nombre.localeCompare(p2.nombre));
+  const rows = gente.map(p => { const x = frCtx(p), r = frRango(a, b, x); return {p, x, r, saldo: frSaldo(p, b, x), dd: dias.map(f => frDia(f, x))}; });
+  const conC = [...S.personal.values()].filter(p => convOf(p));
+  const pend = [...S.personal.values()].filter(p => convOf(p) || (p.embarques||[]).length).reduce((t, p) => t + frSaldo(p, hoy), 0);
+  const desde = cfg().francos?.desde || FR_DESDE;
+  const rng = e => fdate(e.desde).slice(0,5) + '–' + (e.hasta>='9999' ? 'hoy' : fdate(e.hasta).slice(0,5));
+  app.innerHTML = calHead('francos') + `
+  <div class="kpis"><div class="kpi"><strong>${conC.filter(p=>p.convenio==='21x21').length}</strong><span>Tripulantes 21x21</span></div><div class="kpi"><strong>${conC.filter(p=>p.convenio==='baliz').length}</strong><span>Tripulantes BALIZAMIENTO LaV</span></div><div class="kpi"><strong>${n0(rows.reduce((t,r)=>t+r.r.bordo,0))}</strong><span>Días a bordo en ${esc(MESES[m-1].toLowerCase())} (lista)</span></div><div class="kpi"><strong>${fr1(pend)}</strong><span>Francos pendientes a hoy (todos)</span></div></div>
+  <section class="panel" style="margin-bottom:1rem"><p class="note"><b>Cómo se calcula:</b> cargá a cada tripulante sus embarques de libreta (fecha de embarco y de desembarco) con su convenio. Cada día a bordo genera: 21x21, 1 franco por día; BALIZAMIENTO LaV, 0,4 por día de lunes a viernes. Las salidas cargadas suman según el convenio de cada salida: si es LaV, ese día vale 0,6 (0,2 más); si es 21x21, ese día vale 1. Las salidas fuera de un embarque de libreta también suman por su convenio, salvo que el tripulante figure como SPOT en esa salida (SPOT no genera franco). Los francos se generan hasta hoy; los marcados a futuro ya se descuentan del saldo. No se descuentan feriados.</p>
+    <div class="ctrls" style="margin-top:.8rem;align-items:flex-end"><label>Contar francos desde<input type="date" id="fDesde" value="${esc(desde)}"></label><span class="note" style="padding-bottom:.6rem">Fecha general de arranque. A cada tripulante se le puede poner otra fecha y un saldo inicial en Tripulantes.</span></div></section>
+  <div id="fForm"></div>
+  ${rows.length ? `<div class="scroll"><table class="fr"><thead><tr><th class="nm">Tripulante</th>${dias.map(f=>{ const w = wdOf(f); return `<th class="d${w===0||w===6?' we':''}${f===hoy?' hoy':''}">${DOW3[(w+6)%7][0]}<br>${+f.slice(8)}</th>`; }).join('')}<th class="n">A bordo</th><th class="n">Salidas</th><th class="n">Generados</th><th class="n">Tomados</th><th class="n" title="Saldo de francos al último día del mes">Saldo</th></tr></thead><tbody>
+  ${rows.map(({p, x, r, saldo, dd}) => `<tr data-id="${esc(p.id)}"><td class="nm"><div style="white-space:nowrap;font-weight:600">${esc(p.nombre)}</div><select class="fcv" aria-label="Convenio de ${esc(p.nombre)}" title="Convenio por defecto de sus embarques"><option value="">Sin convenio</option>${Object.entries(CONVENIOS).map(([k,c])=>`<option value="${k}" ${p.convenio===k?'selected':''}>${c.nombre}</option>`).join('')}</select>
+      <div class="embs">${x.embs.filter(e => e.desde<=b && e.hasta>=a).map(e=>`<button type="button" class="ech" data-i="${e.i}" title="Embarque ${esc(CONVENIOS[e.conv].nombre)}: tocá para editar">${esc(rng(e))}${e.conv==='21x21'?' · 21x21':''}</button>`).join('')}<button type="button" class="ech add">+ Embarque</button></div></td>
+    ${dd.map((d, i) => { const f = dias[i], w = wdOf(f), sal = d.emb ? d.sal.map(s=>s.emb + ' (' + (esSpot(s, x.k) ? 'SPOT' : CONVENIOS[salConv(s)].nombre) + ')').join(', ') : '';
+      return `<td class="d${d.emb?(d.sal.every(s=>esSpot(s, x.k) || salConv(s)==='spot')?' e s':d.sal.some(s=>!esSpot(s, x.k) && salConv(s)==='21x21')?' e':' e l'):d.fr?' f':d.per?' p':''}${w===0||w===6?' we':''}${f===hoy?' hoy':''}"><button type="button" data-f="${f}" title="${esc(fdate(f))}: ${d.emb ? 'salió en ' + esc(sal) : d.fr ? 'de franco (tocá para quitar)' : (d.per ? 'a bordo según libreta · ' : '') + 'tocá para marcar franco'}${d.g ? ' · genera ' + fr1(d.g) : ''}">${d.emb ? 'E' : d.fr ? 'F' : d.g ? '<span class="g">' + fr1(d.g) + '</span>' : d.per ? '<span class="g">·</span>' : ''}</button></td>`; }).join('')}
+    <td class="n">${r.bordo||'–'}</td><td class="n">${r.emb||'–'}</td><td class="n">${r.gen ? fr1(r.gen) : '–'}</td><td class="n">${r.tom||'–'}</td><td class="n"><b>${fr1(saldo)}</b></td></tr>`).join('')}
+  </tbody></table></div>
+  <div class="legend"><span><i class="dot" style="background:var(--signal)"></i>E salida 21x21</span><span><i class="dot" style="background:var(--warn)"></i>E salida LaV</span><span><i class="dot" style="background:color-mix(in srgb,var(--s1) 35%,transparent)"></i>a bordo según libreta (con lo que genera)</span><span><i class="dot" style="background:var(--mist)"></i>E salida SPOT (no genera)</span><span><i class="dot" style="background:var(--ok)"></i>F franco</span><span>Saldo = saldo inicial + generados − tomados, desde la fecha de arranque hasta fin de mes.</span></div>`
+  : `<div class="panel empty">${conv==='*' ? `Nadie tiene convenio ni embarques ni salidas en ${esc(ymLabel(ym))}. Elegí «Todos los tripulantes» en Convenio para cargarlos.` : 'No hay tripulantes con este filtro.'}</div>`}`;
+  $('#cExtra').innerHTML = `<label>Convenio<select id="fConv">${[['*','Con convenio o actividad en el mes'],['21x21','21x21'],['baliz','BALIZAMIENTO LaV'],['spot','SPOT'],['sin','Sin convenio asignado'],['todos','Todos los tripulantes']].map(([k,t])=>`<option value="${k}" ${conv===k?'selected':''}>${t}</option>`).join('')}</select></label><label>Buscar<input id="fQ" value="${esc(CAL.q)}" placeholder="Nombre"></label><button class="btn" id="fX">Exportar a Excel</button>`;
+  calNav(() => vFrancos(app));
+  $('#fConv').onchange = () => { CAL.conv = $('#fConv').value; vFrancos(app); };
+  $('#fQ').onchange = () => { CAL.q = $('#fQ').value.trim(); vFrancos(app); };
+  $('#fDesde').onchange = async () => { const v = $('#fDesde').value; if(!v) return; S.cfg.francos = {...(S.cfg.francos||{}), desde:v}; await saveCfg(); toast('Fecha de arranque guardada'); vFrancos(app); };
+  const embForm = (p, i) => { const e = i!=null ? (p.embarques||[])[i] : {desde:'', hasta:'', convenio: convOf(p) || 'baliz'};
+    $('#fForm').innerHTML = `<form class="panel form" id="ef" style="margin-bottom:1rem"><h2>${i!=null ? 'Editar embarque' : 'Nuevo embarque'} · ${esc(p.nombre)}</h2><div class="fgrid">
+      <label>Fecha de embarco (libreta)<input type="date" id="eD" required value="${esc(e.desde||'')}"></label>
+      <label>Fecha de desembarco (libreta)<input type="date" id="eH" value="${esc(e.hasta||'')}" title="Vacío = sigue embarcado"></label>
+      <label>Convenio<select id="eC">${Object.entries(CONVENIOS).filter(([k])=>k!=='spot').map(([k,c])=>`<option value="${k}" ${(e.convenio||convOf(p)||'baliz')===k?'selected':''}>${c.nombre}</option>`).join('')}</select></label></div>
+      <p class="note">Si todavía no desembarcó, dejá vacía la fecha de desembarco: cuenta hasta hoy.</p>
+      <div class="ctrls"><button class="btn pri">Guardar</button><button type="button" class="btn" id="eCan">Cancelar</button>${i!=null ? '<button type="button" class="btn del" id="eDel">Eliminar embarque</button>' : ''}</div></form>`;
+    $('#eD').focus(); $('#fForm').scrollIntoView({behavior:'smooth', block:'center'});
+    $('#eCan').onclick = () => $('#fForm').innerHTML = '';
+    const save = async list => { const n = {...p, embarques:list}; if(!list.length) delete n.embarques; await put('personal', n); vFrancos(app); };
+    if(i!=null) $('#eDel').onclick = async () => { const l = [...(p.embarques||[])]; l.splice(i, 1); await save(l); toast('Embarque eliminado'); };
+    $('#ef').onsubmit = async ev => { ev.preventDefault(); const d = $('#eD').value, h = $('#eH').value; if(!d) return; if(h && h<d){ toast('El desembarco no puede ser antes del embarco'); return; }
+      const rec = {desde:d, convenio:$('#eC').value}; if(h) rec.hasta = h; const l = [...(p.embarques||[])]; if(i!=null) l[i] = rec; else l.push(rec); l.sort((x,y)=>x.desde.localeCompare(y.desde));
+      await save(l); toast('Embarque guardado'); }; };
+  document.querySelectorAll('table.fr tbody tr').forEach(tr => { const p0 = () => S.personal.get(tr.dataset.id);
+    tr.querySelector('.fcv').onchange = async e => { const p = p0(); if(!p) return; const c = e.target.value; const n = {...p, convenio:c}; if(!c) delete n.convenio; await put('personal', n); toast(c ? `${p.nombre}: ${CONVENIOS[c].nombre}` : `${p.nombre}: sin convenio`); vFrancos(app); };
+    tr.querySelectorAll('.ech').forEach(bt => bt.onclick = () => { const p = p0(); if(p) embForm(p, bt.classList.contains('add') ? null : +bt.dataset.i); });
+    tr.querySelectorAll('td.d button').forEach(bt => bt.onclick = async () => { const p = p0(); if(!p) return; const f = bt.dataset.f;
+      if((diasPersona().get(norm(p.nombre))||new Map()).has(f)){ toast('Ese día salió embarcado'); return; }
+      const s = new Set(p.francos||[]); s.has(f) ? s.delete(f) : s.add(f); const n = {...p, francos:[...s].sort()}; if(!n.francos.length) delete n.francos;
+      await put('personal', n); vFrancos(app); }); });
+  $('#fX').onclick = () => { const H = ['Tripulante','Convenio', ...dias.map(f => +f.slice(8)), 'Días a bordo','Días con salida','Francos generados','Francos tomados','Saldo a fin de mes'];
+    exportBook(`Francos ${ymLabel(ym)}.xlsx`, [['Francos', [H, ...rows.map(({p, r, saldo, dd}) => [p.nombre, convOf(p) ? CONVENIOS[p.convenio].nombre : '', ...dd.map(d => d.emb ? 'E' : d.fr ? 'F' : d.g ? Math.round(d.g*10)/10 : d.per ? '·' : ''), r.bordo, r.emb, Math.round(r.gen*10)/10, r.tom, Math.round(saldo*10)/10])]]]); };
+}
+
+function embEstado(b, fechas, spotS, redo){ const box = document.getElementById('embEst'); if(!box) return; const crew = crewOf(b); fechas = fechas.filter(Boolean);
+  if(!crew.length || !fechas.length){ box.innerHTML = ''; return; }
+  const rng = e => fdate(e.desde) + ' al ' + (e.hasta>='9999' ? 'hoy' : fdate(e.hasta));
+  box.innerHTML = `<h3 style="margin:1rem 0 .5rem">Embarque de libreta de la tripulación</h3><div class="scroll"><table><tbody>${crew.map(n => { const p = rosterOf(n), k = norm(n), en = fechas.map(f => embarqueEn(p, f)), nE = en.filter(Boolean).length, sp = spotS.has(k);
+    const est = !p ? '<span class="tag">No está en el padrón</span>' : nE===fechas.length ? `<span class="tag ok">Embarcado</span> <span class="muted">libreta ${esc(rng(en[0]))} · ${esc(CONVENIOS[en[0].conv].nombre)}</span>` : nE ? `<span class="tag o">Embarcado ${nE} de ${fechas.length} días</span>` : '<span class="tag o">No embarcado</span>';
+    return `<tr><td style="white-space:nowrap"><b>${esc(n)}</b></td><td>${est}</td><td style="white-space:nowrap">${nE<fechas.length || sp ? `<label style="display:flex;gap:.4rem;align-items:center;color:var(--foam)"><input type="checkbox" class="spotC" data-k="${esc(k)}" ${sp?'checked':''}> SPOT: no genera franco</label>` : ''}</td></tr>`; }).join('')}</tbody></table></div>
+    <p class="note" style="margin-top:.4rem">Los embarques de libreta se cargan en Calendario › Francos del personal. Marcá SPOT a quien sale sin estar embarcado y no debe generar franco por esta salida.</p>`;
+  box.querySelectorAll('.spotC').forEach(c => c.onchange = () => { c.checked ? spotS.add(c.dataset.k) : spotS.delete(c.dataset.k); redo(); }); }
 
 /* ---------- CONTRATOS: cupos y adicionales ---------- */
 function vContratos(app){
