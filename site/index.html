@@ -375,12 +375,13 @@ function refreshLight(){}
    Mismo formato que la versión de escritorio: cada equipo escribe solo su archivo
    <carpeta>/equipos/<equipo>.json con {equipo, actualizado, registros:{colección:{id:{t,d}}}}
    (d = null es un borrado) y se combinan registro por registro: gana el cambio más reciente. */
-const DBX_KEY_DEFAULT = 'vg2mm2r7jp6va3y';
+const DBX_KEY_DEFAULT = 'usot2sia4tcj3ud';
 const AND_COLLS = ['salidas','flota','haberes','personal'];
 function lsGet(k){ try{ return JSON.parse(localStorage.getItem(k)||'null'); }catch(e){ return null; } }
 function lsSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } }
 const DBX = { cfg: lsGet('hydra-dbx') || {}, otros: lsGet('hydra-and-otros') || {}, revs: {}, busy:false, pend:false, estado:'' };
 for(const n in DBX.otros) DBX.revs[n] = DBX.otros[n]._rev;
+if(DBX.cfg.key === 'vg2mm2r7jp6va3y') DBX.cfg = {}; /* app vieja de Dropbox (solo carpeta de la app): hay que reconectar */
 if(!DBX.cfg.key && !/^__/.test(DBX_KEY_DEFAULT)) DBX.cfg.key = DBX_KEY_DEFAULT;
 function saveDbx(){ lsSet('hydra-dbx', DBX.cfg); }
 function saveOtros(){ if(!lsSet('hydra-and-otros', DBX.otros)) try{ localStorage.removeItem('hydra-and-otros'); }catch(e){} }
