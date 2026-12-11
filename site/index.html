@@ -1199,10 +1199,10 @@ function vContratos(app){
 }
 
 /* ---------- ANÁLISIS: diagramas circulares ---------- */
-const AN_DEF = {embs:[], clientes:[], contratos:[], adic:'', desde:'', hasta:'', per:'anio', dim:'cliente', med:'n'};
+const AN_DEF = {embs:[], clientes:[], contratos:[], trips:[], adic:'', desde:'', hasta:'', per:'anio', dim:'cliente', med:'n'};
 let AN = (() => { try{ return {...AN_DEF, ...JSON.parse(localStorage.getItem('hydra-analisis')||'{}')}; }catch(e){ return {...AN_DEF}; } })();
 const anSave = () => { try{ localStorage.setItem('hydra-analisis', JSON.stringify(AN)); }catch(e){} };
-const AN_DIMS = {cliente:'Cliente', contrato:'Contrato / tipo de trabajo', emb:'Embarcación', adic:'Adicional o incluida', mes:'Mes', capitan:'Capitán'};
+const AN_DIMS = {cliente:'Cliente', contrato:'Contrato / tipo de trabajo', emb:'Embarcación', adic:'Adicional o incluida', mes:'Mes', capitan:'Capitán', trip:'Tripulante'};
 const AN_MEDS = {n:['Cantidad de salidas', v=>n0(v)+(Math.round(v)===1?' salida':' salidas')], horas:['Horas de navegación', v=>hm(v)+' h'], litros:['Litros de combustible', v=>n0(v)+' l'], comb:['Costo de combustible', money], total:['Costo total', money]};
 const grpKey = (v, vacio) => { const t = String(v||'').trim(); return t ? fold(t) : '~'+vacio; };
 function grpLabels(field, vacio){ const m = new Map(); for(const s of S.salidas.values()){ const k = grpKey(s[field], vacio); if(!m.has(k)){ let t = String(s[field]||'').trim(); if(t && ((t.length>6 && t===t.toUpperCase()) || (t.length>3 && t===t.toLowerCase()))) t = t.charAt(0).toUpperCase() + t.slice(1).toLowerCase(); m.set(k, t || vacio); } } return m; }
@@ -1211,12 +1211,12 @@ function anPeriodo(){ const hoy = today(), y = hoy.slice(0,4), m = hoy.slice(0,7
   const fin = ym => { const [a,b] = ym.split('-').map(Number); return ym+'-'+pad(new Date(a, b, 0).getDate()); };
   switch(AN.per){ case 'mes': return [m+'-01', fin(m)]; case 'mesant': return [prev+'-01', fin(prev)]; case 'anio': return [y+'-01-01', y+'-12-31']; case 'anioant': return [(+y-1)+'-01-01', (+y-1)+'-12-31'];
     case '12m': { const d = new Date(); d.setFullYear(d.getFullYear()-1); d.setDate(d.getDate()+1); return [d.toISOString().slice(0,10), hoy]; } case 'rango': return [AN.desde||'0000', AN.hasta||'9999']; default: return ['0000', '9999']; } }
-function anUniverso(){ const [d,h] = anPeriodo(); const E = new Set(AN.embs.map(norm)), C = new Set(AN.clientes), K = new Set(AN.contratos);
-  return allSalidas().filter(s => s.fecha && s.fecha>=d && s.fecha<=h && (!E.size || E.has(norm(s.emb))) && (!C.size || C.has(grpKey(s.cliente,'(sin cliente)'))) && (!K.size || K.has(grpKey(s.contrato,'(sin contrato)'))) && (!AN.adic || adicEstado(s)===AN.adic)); }
+function anUniverso(){ const [d,h] = anPeriodo(); const E = new Set(AN.embs.map(norm)), C = new Set(AN.clientes), K = new Set(AN.contratos), TR = new Set(AN.trips||[]);
+  return allSalidas().filter(s => s.fecha && s.fecha>=d && s.fecha<=h && (!E.size || E.has(norm(s.emb))) && (!C.size || C.has(grpKey(s.cliente,'(sin cliente)'))) && (!K.size || K.has(grpKey(s.contrato,'(sin contrato)'))) && (!AN.adic || adicEstado(s)===AN.adic) && (!TR.size || crewOf(s).some(n => TR.has(norm(n))))); }
 function anDatos(){ const list = anUniverso(), dim = AN.dim, LC = grpLabels('cliente','(sin cliente)'), LK = grpLabels('contrato','(sin contrato)'); const m = new Map();
   const keyOf = s => { switch(dim){ case 'emb': return [norm(s.emb), s.emb]; case 'cliente': { const k = grpKey(s.cliente,'(sin cliente)'); return [k, LC.get(k)]; } case 'contrato': { const k = grpKey(s.contrato,'(sin contrato)'); return [k, LK.get(k)]; }
-    case 'adic': { const e = adicEstado(s); return [e, e]; } case 'mes': { const k = s.fecha.slice(0,7); return [k, MESES[+k.slice(5)-1].slice(0,3)+' '+k.slice(0,4)]; } case 'capitan': { const c = splitNames(s.capitan)[0]; const n = c ? canon(c) : '(sin capitán)'; return [norm(n), n]; } } };
-  for(const s of list){ const c = calc(s), [k, label] = keyOf(s); const v = {n:1, horas:c.horas, litros:c.litros, comb:c.costoMotor, total:c.costoTotal}[AN.med]; const r = m.get(k) || {k, label, v:0, n:0}; r.v += v; r.n++; m.set(k, r); }
+    case 'adic': { const e = adicEstado(s); return [e, e]; } case 'mes': { const k = s.fecha.slice(0,7); return [k, MESES[+k.slice(5)-1].slice(0,3)+' '+k.slice(0,4)]; } case 'capitan': { const c = splitNames(s.capitan)[0]; const n = c ? canon(c) : '(sin capitán)'; return [norm(n), n]; } case 'trip': { const cr = crewOf(s); return cr.length ? cr.map(n => [norm(n), n]) : [['~sin', '(sin tripulación)']]; } } };
+  for(const s of list){ const c = calc(s), ks = dim==='trip' ? keyOf(s) : [keyOf(s)]; const v = {n:1, horas:c.horas, litros:c.litros, comb:c.costoMotor, total:c.costoTotal}[AN.med]; for(const [k, label] of ks){ const r = m.get(k) || {k, label, v:0, n:0}; r.v += v; r.n++; m.set(k, r); } }
   let rows = [...m.values()].filter(r => r.v>0).sort((a,b) => dim==='mes' ? a.k.localeCompare(b.k) : b.v-a.v);
   const tot = rows.reduce((a,r)=>a+r.v, 0);
   const SL = 7; let shown = rows;
@@ -1229,13 +1229,15 @@ function donutSVG(rows){ const R1 = 130, R0 = 82, C = 140; let a = -Math.PI/2; c
     return `<path class="sl" data-i="${i}" d="M${x1.toFixed(2)} ${y1.toFixed(2)}A${R1} ${R1} 0 ${big} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}L${x3.toFixed(2)} ${y3.toFixed(2)}A${R0} ${R0} 0 ${big} 0 ${x4.toFixed(2)} ${y4.toFixed(2)}Z" fill="${r.color}" stroke="var(--deep)" stroke-width="2" stroke-linejoin="round"/>`; }).join('')}</svg>`; }
 const pctf = p => (Math.round(p*1000)/10).toString().replace('.',',') + ' %';
 function anTitulo(){ const [d,h] = anPeriodo(); const per = {todo:'todo el historial', mes:'este mes', mesant:'mes anterior', anio:'año '+today().slice(0,4), anioant:'año '+(+today().slice(0,4)-1), '12m':'últimos 12 meses', rango:`${AN.desde?fdate(AN.desde):'inicio'} a ${AN.hasta?fdate(AN.hasta):'hoy'}`}[AN.per];
-  const uni = [AN.embs.length ? AN.embs.join(', ') : 'Todas las embarcaciones', AN.clientes.length ? 'clientes: '+AN.clientes.map(k=>grpLabels('cliente','(sin cliente)').get(k)).join(', ') : '', AN.contratos.length ? 'contratos: '+AN.contratos.map(k=>grpLabels('contrato','(sin contrato)').get(k)).join(', ') : '', AN.adic ? AN.adic.toLowerCase() : ''].filter(Boolean).join(' · ');
+  const uni = [AN.embs.length ? AN.embs.join(', ') : 'Todas las embarcaciones', AN.clientes.length ? 'clientes: '+AN.clientes.map(k=>grpLabels('cliente','(sin cliente)').get(k)).join(', ') : '', AN.contratos.length ? 'contratos: '+AN.contratos.map(k=>grpLabels('contrato','(sin contrato)').get(k)).join(', ') : '', (AN.trips||[]).length ? 'tripulante: '+AN.trips.map(k=>anTripLabels().get(k)||k).join(', ') : '', AN.adic ? AN.adic.toLowerCase() : ''].filter(Boolean).join(' · ');
   return {t:`${AN_MEDS[AN.med][0]} por ${AN_DIMS[AN.dim].toLowerCase()}`, sub:`${uni} · ${per}`}; }
+function anTripLabels(){ const m = new Map(), c = new Map(); for(const s of S.salidas.values()) for(const n of crewOf(s)){ const k = norm(n); if(!m.has(k)) m.set(k, n); c.set(k, (c.get(k)||0)+1); } m.cnt = c; return m; }
 function vAnalisis(app){
+  const LT = anTripLabels();
   const LC = grpLabels('cliente','(sin cliente)'), LK = grpLabels('contrato','(sin contrato)');
   const cnt = f => { const m = new Map(); for(const s of S.salidas.values()){ const k = grpKey(s[f], f==='cliente'?'(sin cliente)':'(sin contrato)'); m.set(k, (m.get(k)||0)+1); } return m; };
   const CC = cnt('cliente'), CK = cnt('contrato');
-  const ms = (id, title, opts, sel) => `<div class="lab">${title}<details class="ms" id="${id}"><summary>${sel.length ? (sel.length===1 ? esc(opts.find(o=>o[0]===sel[0])?.[1]||sel[0]) : sel.length+' elegidos') : 'Todos'}</summary><div><label><input type="checkbox" data-all ${sel.length?'':'checked'}> <b>Todos</b></label>${opts.map(([k,t,n])=>`<label><input type="checkbox" value="${esc(k)}" ${sel.includes(k)?'checked':''}> ${esc(t)}${n!=null?` <span class="muted" style="margin-left:auto">${n}</span>`:''}</label>`).join('')}</div></details></div>`;
+  const ms = (id, title, opts, sel) => `<div class="lab">${title}<details class="ms" id="${id}"><summary>${sel.length ? (sel.length===1 ? esc(opts.find(o=>o[0]===sel[0])?.[1]||sel[0]) : sel.length+' elegidos') : 'Todos'}</summary><div>${opts.length>12?`<input type="search" data-q placeholder="Buscar…" style="margin-bottom:.3rem">`:''}<label><input type="checkbox" data-all ${sel.length?'':'checked'}> <b>Todos</b></label>${opts.map(([k,t,n])=>`<label><input type="checkbox" value="${esc(k)}" ${sel.includes(k)?'checked':''}> ${esc(t)}${n!=null?` <span class="muted" style="margin-left:auto">${n}</span>`:''}</label>`).join('')}</div></details></div>`;
   const vistas = cfg().vistas || [];
   app.innerHTML = `<div class="head"><div><h1>Análisis</h1><p>Elegí el universo con los filtros, qué querés repartir y con qué medida. El diagrama se arma solo cada vez que cambiás algo.</p></div>
     <div class="ctrls"><select id="aV" aria-label="Vistas guardadas" style="width:auto"><option value="">Vistas guardadas…</option>${vistas.map((v,i)=>`<option value="${i}">${esc(v.nombre)}</option>`).join('')}</select><button class="btn" id="aG">Guardar vista</button><button class="btn" id="aI">Descargar imagen</button><button class="btn" id="aX">Exportar a Excel</button></div></div>
@@ -1246,6 +1248,7 @@ function vAnalisis(app){
     <span id="aRng" style="display:${AN.per==='rango'?'contents':'none'}"><label>Desde<input type="date" id="aD" value="${esc(AN.desde)}"></label><label>Hasta<input type="date" id="aH" value="${esc(AN.hasta)}"></label></span>
     ${ms('fCli','Cliente', [...LC.entries()].sort((a,b)=>(CC.get(b[0])||0)-(CC.get(a[0])||0)).map(([k,t])=>[k,t,CC.get(k)]), AN.clientes)}
     ${ms('fCon','Contrato', [...LK.entries()].sort((a,b)=>(CK.get(b[0])||0)-(CK.get(a[0])||0)).map(([k,t])=>[k,t,CK.get(k)]), AN.contratos)}
+    ${ms('fTri','Tripulante', [...LT.entries()].sort((a,b)=>a[1].localeCompare(b[1],'es')).map(([k,t])=>[k,t,LT.cnt.get(k)]), AN.trips||[])}
     <label>Adicional<select id="aAd">${[['','Todas'],['Adicional','Solo adicionales'],['Incluida en contrato','Solo incluidas en contrato'],['Fuera de contrato','Fuera de contrato']].map(([k,t])=>`<option value="${k}" ${AN.adic===k?'selected':''}>${t}</option>`).join('')}</select></label>
     <button class="btn sm" id="aClr">Limpiar filtros</button></div>
     <div class="ctrls" style="margin-top:.8rem;align-items:flex-end"><label>Repartir por<select id="aDim">${Object.entries(AN_DIMS).map(([k,t])=>`<option value="${k}" ${AN.dim===k?'selected':''}>${t}</option>`).join('')}</select></label>
@@ -1253,7 +1256,7 @@ function vAnalisis(app){
   <section class="panel" id="aOut"></section><div class="tip" id="aTip" hidden></div>`;
   const draw = () => { anSave(); const D = anDatos(), T = anTitulo(), F = AN_MEDS[AN.med][1]; const out = $('#aOut');
     if(!D.rows.length){ out.innerHTML = `<h2 style="margin-bottom:.3rem">${esc(T.t)}</h2><p class="note">${esc(T.sub)}</p><div class="empty">No hay salidas en este universo. Probá ampliar el período o sacar algún filtro.</div>`; return; }
-    out.innerHTML = `<h2 style="margin-bottom:.2rem">${esc(T.t)}</h2><p class="note" style="margin-bottom:1rem">${esc(T.sub)} · ${n0(D.list.length)} salidas analizadas</p>
+    out.innerHTML = `<h2 style="margin-bottom:.2rem">${esc(T.t)}</h2><p class="note" style="margin-bottom:1rem">${esc(T.sub)} · ${n0(D.list.length)} salidas analizadas${AN.dim==='trip' ? ' · cada salida suma una vez por cada tripulante a bordo, por eso el total es mayor' : ''}</p>
       <div class="an-wrap"><div class="donut" id="aDon">${donutSVG(D.rows)}<div class="ctr"><strong>${esc(F(D.tot))}</strong><span>total</span></div></div>
       <div class="scroll"><table><thead><tr><th>${esc(AN_DIMS[AN.dim])}</th><th class="n">${esc(AN_MEDS[AN.med][0])}</th><th class="n">%</th><th style="width:28%"></th>${AN.med!=='n'?'<th class="n">Salidas</th>':''}</tr></thead><tbody>
       ${D.rows.map((r,i)=>`<tr data-i="${i}" title="${r.otros?esc(r.otros.map(o=>o.label).join(', ')):''}"><td><i class="sw" style="background:${r.color}"></i>${esc(r.label)}</td><td class="n">${esc(F(r.v))}</td><td class="n"><b>${pctf(r.pct)}</b></td><td><div class="bar"><i style="width:${(r.pct*100).toFixed(1)}%;background:${r.color}"></i></div></td>${AN.med!=='n'?`<td class="n">${n0(r.n)}</td>`:''}</tr>`).join('')}
@@ -1265,16 +1268,17 @@ function vAnalisis(app){
       p.onmouseleave = () => { hi(null); tip.hidden = true; }; });
     out.querySelectorAll('tbody tr').forEach(t => { t.onmouseenter = () => hi(+t.dataset.i); t.onmouseleave = () => hi(null); });
     AN_LAST = {D, T}; };
-  const bindMs = (id, key) => { const box = $('#'+id); box.querySelectorAll('input').forEach(inp => inp.onchange = () => { const all = box.querySelector('[data-all]');
+  const bindMs = (id, key) => { const box = $('#'+id); const q = box.querySelector('[data-q]'); if(q) q.oninput = () => { const t = fold(q.value); box.querySelectorAll('label').forEach(l => { const i = l.querySelector('input[value]'); if(i) l.style.display = t && !i.checked && !fold(l.textContent).includes(t) ? 'none' : ''; }); };
+    box.querySelectorAll('input[type=checkbox]').forEach(inp => inp.onchange = () => { const all = box.querySelector('[data-all]');
       if(inp.hasAttribute('data-all')){ box.querySelectorAll('input[value]').forEach(x => x.checked = false); all.checked = true; } else all.checked = ![...box.querySelectorAll('input[value]')].some(x=>x.checked);
       AN[key] = [...box.querySelectorAll('input[value]:checked')].map(x=>x.value); const sel = AN[key]; const lbl = box.querySelector('summary');
       lbl.textContent = `${sel.length ? (sel.length===1 ? box.querySelector(`input[value="${CSS.escape(sel[0])}"]`).parentNode.textContent.replace(/\s\d+$/,'').trim() : sel.length+' elegidos') : 'Todos'}`; draw(); }); };
-  bindMs('fEmb','embs'); bindMs('fCli','clientes'); bindMs('fCon','contratos');
+  bindMs('fEmb','embs'); bindMs('fCli','clientes'); bindMs('fCon','contratos'); bindMs('fTri','trips');
   if(!window.__msClose){ window.__msClose = true; document.addEventListener('click', e => { document.querySelectorAll('details.ms[open]').forEach(d => { if(!d.contains(e.target)) d.open = false; }); }); }
   $('#aPer').onchange = e => { AN.per = e.target.value; const r = $('#aRng'); r.style.display = AN.per==='rango' ? 'contents' : 'none'; draw(); };
   $('#aD').onchange = e => { AN.desde = e.target.value; draw(); }; $('#aH').onchange = e => { AN.hasta = e.target.value; draw(); };
   $('#aAd').onchange = e => { AN.adic = e.target.value; draw(); }; $('#aDim').onchange = e => { AN.dim = e.target.value; draw(); }; $('#aMed').onchange = e => { AN.med = e.target.value; draw(); };
-  $('#aClr').onclick = () => { Object.assign(AN, {embs:[], clientes:[], contratos:[], adic:'', per:'todo'}); anSave(); render(); };
+  $('#aClr').onclick = () => { Object.assign(AN, {embs:[], clientes:[], contratos:[], trips:[], adic:'', per:'todo'}); anSave(); render(); };
   $('#aV').onchange = e => { const v = vistas[+e.target.value]; if(v){ AN = {...AN_DEF, ...v.estado}; anSave(); render(); } };
   $('#aG').onclick = () => { const T = anTitulo(); $('#aGbox').innerHTML = `<div class="confirm" style="margin-bottom:1rem;display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">Nombre de la vista <input id="aGn" value="${esc(T.t)}" style="flex:1;min-width:14em"><button class="btn sm pri" id="aGok">Guardar</button>${vistas.length?`<button class="btn sm" id="aGdel">Borrar vistas…</button>`:''}<button class="btn sm" id="aGno">Cancelar</button></div>`;
     $('#aGno').onclick = () => $('#aGbox').innerHTML = '';
