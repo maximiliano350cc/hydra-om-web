@@ -887,7 +887,7 @@ function vPersonal(app){
   const sueltos = people().filter(p => !rosterOf(p));
   app.innerHTML = `<div class="head"><div><h1>Tripulantes</h1><p>Padrón del personal con su cargo en la empresa. Los nombres cargados acá aparecen primero al completar una salida (capitanes y jefes de máquinas según su cargo).</p></div>
     <div class="ctrls"><button class="btn" id="pTpl">Descargar planilla modelo</button><label class="btn" style="color:var(--foam)">Importar desde Excel<input type="file" id="pImp" accept=".xlsx,.xls,.csv" hidden></label><button class="btn" id="pX">Exportar padrón</button><button class="btn pri" id="pAdd">+ Agregar tripulante</button></div></div>
-  <div id="pMsg"></div><div id="pForm"></div>
+  <div id="pMsg"></div><div id="pForm"></div><div class="ctrls" id="pFil" style="margin-bottom:1rem;align-items:flex-end"></div>
   <div class="kpis"><div class="kpi"><strong>${list.filter(p=>p.activo!==false).length}</strong><span>Tripulantes activos</span></div>${CARGOS.map(c=>[c,list.filter(p=>p.activo!==false&&norm(p.cargo)===norm(c)).length]).filter(x=>x[1]).slice(0,4).map(([c,n])=>`<div class="kpi"><strong>${n}</strong><span>${esc(c)}</span></div>`).join('')}</div>
   ${list.length ? `<div class="scroll"><table><thead><tr><th>Nombre</th><th>Cargo</th><th>Convenio</th><th>Categoría</th><th>DNI / CUIL</th><th>Libreta</th><th>Teléfono</th><th class="n">Salidas</th><th>Última salida</th><th>Estado</th></tr></thead><tbody>
   ${list.map(p=>{ const st = stats.get(norm(p.nombre))||{n:0,last:''}; return `<tr class="pr" data-id="${esc(p.id)}" style="cursor:pointer"><td style="white-space:nowrap"><b>${esc(p.nombre)}</b></td><td>${esc(p.cargo||'')}</td><td>${convOf(p) ? esc(CONVENIOS[p.convenio].nombre) : '<span class="muted">–</span>'}</td><td>${esc(p.categoria||'')}</td><td class="t">${esc(p.dni||'')}</td><td class="t">${esc(p.libreta||'')}</td><td class="t">${esc(p.telefono||'')}</td><td class="n">${st.n||'–'}</td><td class="t">${fdate(st.last)}</td><td>${p.activo===false?'<span class="tag">Inactivo</span>':'<span class="tag o">Activo</span>'}</td></tr>`; }).join('')}
@@ -925,7 +925,7 @@ function vPersonal(app){
       if(p && norm(p.nombre)!==norm(nombre)){ const a = p.nombre; for(const s of [...S.salidas.values()]) if(crewOf(s).some(x=>norm(x)===norm(a))) await put('salidas', renameIn(s, a, nombre)); }
       toast('Tripulante guardado'); render(); };
   };
-  $('#pAdd').onclick = () => form(null);
+  $('#pAdd').onclick = () => form(null); pFiltros();
   document.querySelectorAll('tr.pr').forEach(r => r.onclick = () => { form(S.personal.get(r.dataset.id)); scrollTo({top:0,behavior:'smooth'}); });
   $('#pTpl').onclick = () => exportBook('Planilla tripulantes Hydra.xlsx', [['Tripulantes', [PCOLS.map(c=>c[1]), ['Juan Pérez','Marinero','5A','20-12345678-9','','291 555-0100','','2024-03-01',''], ['Ana Gómez','Capitán','','','','','','','']]], ['Cargos', [['Cargos sugeridos'], ...CARGOS.map(c=>[c])]]]);
   $('#pX').onclick = () => exportBook(`Padrón tripulantes ${today()}.xlsx`, [['Tripulantes', [[...PCOLS.map(c=>c[1]),'Estado','Salidas','Última salida'], ...list.map(p=>{ const st = stats.get(norm(p.nombre))||{n:0,last:''}; return [...PCOLS.map(c=>p[c[0]]||''), p.activo===false?'Inactivo':'Activo', st.n, fdate(st.last)]; })]]]);
@@ -965,14 +965,14 @@ var DIAS_P = null;
 function diasPersona(){ if(DIAS_P) return DIAS_P; DIAS_P = new Map();
   for(const s of S.salidas.values()){ if(!s.fecha) continue; for(const p of crewOf(s)){ const k = norm(p); if(!DIAS_P.has(k)) DIAS_P.set(k, new Map()); const m = DIAS_P.get(k); if(!m.has(s.fecha)) m.set(s.fecha, []); m.get(s.fecha).push(s); } }
   return DIAS_P; }
-function frDesde(p){ return p.convenioDesde || cfg().francos?.desde || FR_DESDE; }
+function frDesde(p){ const ok = f => f && f.length===10 && f>='2000-01-01' ? f : ''; return ok(p.convenioDesde) || ok(cfg().francos?.desde) || FR_DESDE; }
 function embarquesDe(p){ return (p.embarques||[]).filter(e => e.desde).map((e, i) => ({...e, i, hasta: e.hasta || '9999-12-31', conv: CONVENIOS[e.convenio] ? e.convenio : (convOf(p) || 'baliz')})).sort((a,b)=>a.desde.localeCompare(b.desde)); }
-function frCtx(p){ return {k: norm(p.nombre), dias: diasPersona().get(norm(p.nombre)) || new Map(), tom: new Set(p.francos||[]), hoy: today(), embs: embarquesDe(p), desde: frDesde(p)}; }
+function frCtx(p){ return {k: norm(p.nombre), dias: diasPersona().get(norm(p.nombre)) || new Map(), tom: new Set(p.francos||[]), hoy: today(), spot: convOf(p)==='spot', embs: embarquesDe(p), desde: frDesde(p)}; }
 /* un día: a bordo según libreta (embarco–desembarco), salidas de ese día y franco marcado.
    Genera lo mayor entre el día de libreta (21x21: 1 · LaV: 0,4 de lunes a viernes) y el valor de la salida según SU convenio (21x21: 1 · LaV: 0,6). */
 function frDia(f, x){ const sal = x.dias.get(f) || null, emb = !!sal, per = x.embs.find(e => f>=e.desde && f<=e.hasta) || null, fr = !emb && x.tom.has(f); let g = 0, base = 0, sv = 0;
   if(f>=x.desde && f<=x.hoy && !fr){ if(per){ const c = CONVENIOS[per.conv], w = wdOf(f); base = c.finde || (w>=1 && w<=5) ? c.trabaja : 0; }
-    if(emb) sv = Math.max(0, ...sal.filter(s => !esSpot(s, x.k)).map(s => CONVENIOS[salConv(s)].sale)); g = Math.max(base, sv); }
+    if(emb && !x.spot) sv = Math.max(0, ...sal.filter(s => !esSpot(s, x.k)).map(s => CONVENIOS[salConv(s)].sale)); g = Math.max(base, sv); }
   return {emb, fr, g, per, sal}; }
 const esSpot = (s, k) => (s.spot||[]).some(n => norm(n)===k);
 const embarqueEn = (p, f) => p ? embarquesDe(p).find(e => f>=e.desde && f<=e.hasta) || null : null;
@@ -1039,7 +1039,7 @@ function vFrancos(app){ const ym = CAL.ym, [y,m] = ym.split('-').map(Number), nd
   const rows = gente.map(p => { const x = frCtx(p), r = frRango(a, b, x); return {p, x, r, saldo: frSaldo(p, b, x), dd: dias.map(f => frDia(f, x))}; });
   const conC = [...S.personal.values()].filter(p => convOf(p));
   const pend = [...S.personal.values()].filter(p => convOf(p) || (p.embarques||[]).length).reduce((t, p) => t + frSaldo(p, hoy), 0);
-  const desde = cfg().francos?.desde || FR_DESDE;
+  const desde = frDesde({});
   const rng = e => fdate(e.desde).slice(0,5) + '–' + (e.hasta>='9999' ? 'hoy' : fdate(e.hasta).slice(0,5));
   app.innerHTML = calHead('francos') + `
   <div class="kpis"><div class="kpi"><strong>${conC.filter(p=>p.convenio==='21x21').length}</strong><span>Tripulantes 21x21</span></div><div class="kpi"><strong>${conC.filter(p=>p.convenio==='baliz').length}</strong><span>Tripulantes BALIZAMIENTO LaV</span></div><div class="kpi"><strong>${n0(rows.reduce((t,r)=>t+r.r.bordo,0))}</strong><span>Días a bordo en ${esc(MESES[m-1].toLowerCase())} (lista)</span></div><div class="kpi"><strong>${fr1(pend)}</strong><span>Francos pendientes a hoy (todos)</span></div></div>
@@ -1050,16 +1050,16 @@ function vFrancos(app){ const ym = CAL.ym, [y,m] = ym.split('-').map(Number), nd
   ${rows.map(({p, x, r, saldo, dd}) => `<tr data-id="${esc(p.id)}"><td class="nm"><div style="white-space:nowrap;font-weight:600">${esc(p.nombre)}</div><select class="fcv" aria-label="Convenio de ${esc(p.nombre)}" title="Convenio por defecto de sus embarques"><option value="">Sin convenio</option>${Object.entries(CONVENIOS).map(([k,c])=>`<option value="${k}" ${p.convenio===k?'selected':''}>${c.nombre}</option>`).join('')}</select>
       <div class="embs">${x.embs.filter(e => e.desde<=b && e.hasta>=a).map(e=>`<button type="button" class="ech" data-i="${e.i}" title="Embarque ${esc(CONVENIOS[e.conv].nombre)}: tocá para editar">${esc(rng(e))}${e.conv==='21x21'?' · 21x21':''}</button>`).join('')}<button type="button" class="ech add">+ Embarque</button></div></td>
     ${dd.map((d, i) => { const f = dias[i], w = wdOf(f), sal = d.emb ? d.sal.map(s=>s.emb + ' (' + (esSpot(s, x.k) ? 'SPOT' : CONVENIOS[salConv(s)].nombre) + ')').join(', ') : '';
-      return `<td class="d${d.emb?(d.sal.every(s=>esSpot(s, x.k) || salConv(s)==='spot')?' e s':d.sal.some(s=>!esSpot(s, x.k) && salConv(s)==='21x21')?' e':' e l'):d.fr?' f':d.per?' p':''}${w===0||w===6?' we':''}${f===hoy?' hoy':''}"><button type="button" data-f="${f}" title="${esc(fdate(f))}: ${d.emb ? 'salió en ' + esc(sal) : d.fr ? 'de franco (tocá para quitar)' : (d.per ? 'a bordo según libreta · ' : '') + 'tocá para marcar franco'}${d.g ? ' · genera ' + fr1(d.g) : ''}">${d.emb ? 'E' : d.fr ? 'F' : d.g ? '<span class="g">' + fr1(d.g) + '</span>' : d.per ? '<span class="g">·</span>' : ''}</button></td>`; }).join('')}
+      return `<td class="d${d.emb?((x.spot || d.sal.every(s=>esSpot(s, x.k) || salConv(s)==='spot'))?' e s':d.sal.some(s=>!esSpot(s, x.k) && salConv(s)==='21x21')?' e':' e l'):d.fr?' f':d.per?' p':''}${w===0||w===6?' we':''}${f===hoy?' hoy':''}"><button type="button" data-f="${f}" title="${esc(fdate(f))}: ${d.emb ? 'salió en ' + esc(sal) : d.fr ? 'de franco (tocá para quitar)' : (d.per ? 'a bordo según libreta · ' : '') + 'tocá para marcar franco'}${d.g ? ' · genera ' + fr1(d.g) : ''}">${d.emb ? 'E' : d.fr ? 'F' : d.g ? '<span class="g">' + fr1(d.g) + '</span>' : d.per ? '<span class="g">·</span>' : ''}</button></td>`; }).join('')}
     <td class="n">${r.bordo||'–'}</td><td class="n">${r.emb||'–'}</td><td class="n">${r.gen ? fr1(r.gen) : '–'}</td><td class="n">${r.tom||'–'}</td><td class="n"><b>${fr1(saldo)}</b></td></tr>`).join('')}
   </tbody></table></div>
   <div class="legend"><span><i class="dot" style="background:var(--signal)"></i>E salida 21x21</span><span><i class="dot" style="background:var(--warn)"></i>E salida LaV</span><span><i class="dot" style="background:color-mix(in srgb,var(--s1) 35%,transparent)"></i>a bordo según libreta (con lo que genera)</span><span><i class="dot" style="background:var(--mist)"></i>E salida SPOT (no genera)</span><span><i class="dot" style="background:var(--ok)"></i>F franco</span><span>Saldo = saldo inicial + generados − tomados, desde la fecha de arranque hasta fin de mes.</span></div>`
   : `<div class="panel empty">${conv==='*' ? `Nadie tiene convenio ni embarques ni salidas en ${esc(ymLabel(ym))}. Elegí «Todos los tripulantes» en Convenio para cargarlos.` : 'No hay tripulantes con este filtro.'}</div>`}`;
-  $('#cExtra').innerHTML = `<label>Convenio<select id="fConv">${[['*','Con convenio o actividad en el mes'],['21x21','21x21'],['baliz','BALIZAMIENTO LaV'],['spot','SPOT'],['sin','Sin convenio asignado'],['todos','Todos los tripulantes']].map(([k,t])=>`<option value="${k}" ${conv===k?'selected':''}>${t}</option>`).join('')}</select></label><label>Buscar<input id="fQ" value="${esc(CAL.q)}" placeholder="Nombre"></label><button class="btn" id="fX">Exportar a Excel</button>`;
+  $('#cExtra').innerHTML = `<label>Convenio<select id="fConv">${[['*','Con convenio o actividad en el mes'],['21x21','21x21'],['baliz','BALIZAMIENTO LaV'],['spot','SPOT'],['sin','Sin convenio asignado'],['todos','Todos los tripulantes']].map(([k,t])=>`<option value="${k}" ${conv===k?'selected':''}>${t}</option>`).join('')}</select></label><label>Buscar<input id="fQ" value="${esc(CAL.q)}" placeholder="Nombre"></label><button class="btn" id="fX">Exportar a Excel</button><button class="btn" id="fP">Imprimir / PDF</button>`;
   calNav(() => vFrancos(app));
   $('#fConv').onchange = () => { CAL.conv = $('#fConv').value; vFrancos(app); };
   $('#fQ').onchange = () => { CAL.q = $('#fQ').value.trim(); vFrancos(app); };
-  $('#fDesde').onchange = async () => { const v = $('#fDesde').value; if(!v) return; S.cfg.francos = {...(S.cfg.francos||{}), desde:v}; await saveCfg(); toast('Fecha de arranque guardada'); vFrancos(app); };
+  $('#fDesde').onchange = async () => { const v = $('#fDesde').value; if(!v || v.length!==10 || v<'2000-01-01') return; S.cfg.francos = {...(S.cfg.francos||{}), desde:v}; await saveCfg(); toast('Fecha de arranque guardada'); vFrancos(app); };
   const embForm = (p, i) => { const e = i!=null ? (p.embarques||[])[i] : {desde:'', hasta:'', convenio: convOf(p) || 'baliz'};
     $('#fForm').innerHTML = `<form class="panel form" id="ef" style="margin-bottom:1rem"><h2>${i!=null ? 'Editar embarque' : 'Nuevo embarque'} · ${esc(p.nombre)}</h2><div class="fgrid">
       <label>Fecha de embarco (libreta)<input type="date" id="eD" required value="${esc(e.desde||'')}"></label>
@@ -1081,6 +1081,7 @@ function vFrancos(app){ const ym = CAL.ym, [y,m] = ym.split('-').map(Number), nd
       if((diasPersona().get(norm(p.nombre))||new Map()).has(f)){ toast('Ese día salió embarcado'); return; }
       const s = new Set(p.francos||[]); s.has(f) ? s.delete(f) : s.add(f); const n = {...p, francos:[...s].sort()}; if(!n.francos.length) delete n.francos;
       await put('personal', n); vFrancos(app); }); });
+  $('#fP').onclick = () => frImprimir(rows, dias, ym);
   $('#fX').onclick = () => { const H = ['Tripulante','Convenio', ...dias.map(f => +f.slice(8)), 'Días a bordo','Días con salida','Francos generados','Francos tomados','Saldo a fin de mes'];
     exportBook(`Francos ${ymLabel(ym)}.xlsx`, [['Francos', [H, ...rows.map(({p, r, saldo, dd}) => [p.nombre, convOf(p) ? CONVENIOS[p.convenio].nombre : '', ...dd.map(d => d.emb ? 'E' : d.fr ? 'F' : d.g ? Math.round(d.g*10)/10 : d.per ? '·' : ''), r.bordo, r.emb, Math.round(r.gen*10)/10, r.tom, Math.round(saldo*10)/10])]]]); };
 }
@@ -1089,10 +1090,95 @@ function embEstado(b, fechas, spotS, redo){ const box = document.getElementById(
   if(!crew.length || !fechas.length){ box.innerHTML = ''; return; }
   const rng = e => fdate(e.desde) + ' al ' + (e.hasta>='9999' ? 'hoy' : fdate(e.hasta));
   box.innerHTML = `<h3 style="margin:1rem 0 .5rem">Embarque de libreta de la tripulación</h3><div class="scroll"><table><tbody>${crew.map(n => { const p = rosterOf(n), k = norm(n), en = fechas.map(f => embarqueEn(p, f)), nE = en.filter(Boolean).length, sp = spotS.has(k);
-    const est = !p ? '<span class="tag">No está en el padrón</span>' : nE===fechas.length ? `<span class="tag ok">Embarcado</span> <span class="muted">libreta ${esc(rng(en[0]))} · ${esc(CONVENIOS[en[0].conv].nombre)}</span>` : nE ? `<span class="tag o">Embarcado ${nE} de ${fechas.length} días</span>` : '<span class="tag o">No embarcado</span>';
-    return `<tr><td style="white-space:nowrap"><b>${esc(n)}</b></td><td>${est}</td><td style="white-space:nowrap">${nE<fechas.length || sp ? `<label style="display:flex;gap:.4rem;align-items:center;color:var(--foam)"><input type="checkbox" class="spotC" data-k="${esc(k)}" ${sp?'checked':''}> SPOT: no genera franco</label>` : ''}</td></tr>`; }).join('')}</tbody></table></div>
+    const est = convOf(p)==='spot' ? '<span class="tag">Convenio SPOT: no genera franco</span>' : !p ? '<span class="tag">No está en el padrón</span>' : nE===fechas.length ? `<span class="tag ok">Embarcado</span> <span class="muted">libreta ${esc(rng(en[0]))} · ${esc(CONVENIOS[en[0].conv].nombre)}</span>` : nE ? `<span class="tag o">Embarcado ${nE} de ${fechas.length} días</span>` : '<span class="tag o">No embarcado</span>';
+    return `<tr><td style="white-space:nowrap"><b>${esc(n)}</b></td><td>${est}</td><td style="white-space:nowrap">${convOf(p)!=='spot' && (nE<fechas.length || sp) ? `<label style="display:flex;gap:.4rem;align-items:center;color:var(--foam)"><input type="checkbox" class="spotC" data-k="${esc(k)}" ${sp?'checked':''}> SPOT: no genera franco</label>` : ''}</td></tr>`; }).join('')}</tbody></table></div>
     <p class="note" style="margin-top:.4rem">Los embarques de libreta se cargan en Calendario › Francos del personal. Marcá SPOT a quien sale sin estar embarcado y no debe generar franco por esta salida.</p>`;
   box.querySelectorAll('.spotC').forEach(c => c.onchange = () => { c.checked ? spotS.add(c.dataset.k) : spotS.delete(c.dataset.k); redo(); }); }
+
+/* ---------- imprimir el calendario de francos (imagen o PDF) ---------- */
+function frTipo(d, x){ if(d.emb) return (x.spot || d.sal.every(s=>esSpot(s, x.k) || salConv(s)==='spot')) ? 's' : d.sal.some(s=>!esSpot(s, x.k) && salConv(s)==='21x21') ? 'e' : 'l'; return d.fr ? 'f' : d.per ? 'p' : ''; }
+function frCanvas(rows, dias, ym, hoja){ const W0 = 250, DW = 27, TW = 66, RH = 34, HH = 44, M = 28, TOP = 92, FOOT = 46, k = 2;
+  const W = M*2 + W0 + DW*dias.length + TW*5, H = TOP + HH + RH*rows.length + FOOT;
+  const cv = document.createElement('canvas'); cv.width = W*k; cv.height = H*k; const c = cv.getContext('2d'); c.scale(k, k);
+  const F = (w, s) => `${w} ${s}px "IBM Plex Sans", "Segoe UI", Arial, sans-serif`;
+  c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); c.textBaseline = 'middle';
+  c.fillStyle = '#08203a'; c.font = F(800, 22); c.fillText('HYDRA · Francos del personal · ' + ymLabel(ym) + (hoja ? '  (' + hoja + ')' : ''), M, 36);
+  c.fillStyle = '#4b6378'; c.font = F(400, 12); c.fillText('Hydra Operational Manager · generado el ' + fdate(today()) + ' · E = salió (naranja 21x21, amarillo LaV, gris SPOT) · F = franco · celeste = a bordo según libreta', M, 62);
+  const COL = {e:'#ff5a1f', l:'#ffb020', s:'#9db3c7', f:'#3ccf91', p:'#d6e8fb'}, INK = {e:'#1a0a03', l:'#211400', s:'#08203a', f:'#04210f', p:'#08203a'};
+  let y = TOP; c.fillStyle = '#eef3f7'; c.fillRect(M, y, W - M*2, HH);
+  c.fillStyle = '#4b6378'; c.font = F(600, 12); c.fillText('Tripulante', M + 8, y + HH/2);
+  dias.forEach((f, i) => { const w = wdOf(f), xx = M + W0 + i*DW; if(w===0 || w===6){ c.fillStyle = '#dfe7ee'; c.fillRect(xx, y, DW, HH + RH*rows.length); }
+    c.fillStyle = f===today() ? '#c93d0a' : '#4b6378'; c.textAlign = 'center'; c.font = F(600, 10); c.fillText(DOW3[(w+6)%7][0], xx + DW/2, y + 13); c.font = F(700, 12); c.fillText(String(+f.slice(8)), xx + DW/2, y + 30); });
+  ['A bordo','Salidas','Generados','Tomados','Saldo'].forEach((t, i) => { c.fillStyle = '#4b6378'; c.font = F(600, 11); c.textAlign = 'right'; c.fillText(t, M + W0 + DW*dias.length + TW*(i+1) - 8, y + HH/2); });
+  c.textAlign = 'left'; y += HH;
+  rows.forEach(({p, x, r, saldo, dd}, ri) => {
+    c.strokeStyle = '#d5dee7'; c.lineWidth = 1; c.beginPath(); c.moveTo(M, y + RH); c.lineTo(W - M, y + RH); c.stroke();
+    c.fillStyle = '#08203a'; c.font = F(600, 13); c.fillText(p.nombre.length > 30 ? p.nombre.slice(0, 29) + '…' : p.nombre, M + 8, y + 12);
+    c.fillStyle = '#4b6378'; c.font = F(400, 10); c.fillText(convOf(p) ? CONVENIOS[p.convenio].nombre : 'Sin convenio', M + 8, y + 25);
+    dd.forEach((d, i) => { const t = frTipo(d, x), xx = M + W0 + i*DW; if(t){ c.fillStyle = COL[t]; c.fillRect(xx + 1, y + 2, DW - 2, RH - 4); }
+      const txt = d.emb ? 'E' : d.fr ? 'F' : d.g ? fr1(d.g) : ''; if(txt){ c.fillStyle = t ? INK[t] : '#4b6378'; c.font = F(700, txt.length > 1 ? 9 : 12); c.textAlign = 'center'; c.fillText(txt, xx + DW/2, y + RH/2); c.textAlign = 'left'; } });
+    [r.bordo || '–', r.emb || '–', r.gen ? fr1(r.gen) : '–', r.tom || '–', fr1(saldo)].forEach((v, i) => { c.fillStyle = '#08203a'; c.font = F(i===4 ? 800 : 400, 13); c.textAlign = 'right'; c.fillText(String(v), M + W0 + DW*dias.length + TW*(i+1) - 8, y + RH/2); c.textAlign = 'left'; });
+    y += RH; });
+  c.strokeStyle = '#b8c6d3'; c.strokeRect(M, TOP, W - M*2, HH + RH*rows.length);
+  c.fillStyle = '#4b6378'; c.font = F(400, 11); c.fillText('Saldo = saldo inicial + generados − tomados, desde la fecha de arranque hasta fin de mes. 21x21: 1 por día · BALIZAMIENTO LaV: 0,4 por día hábil a bordo y 0,6 por día con salida · SPOT: no genera.', M, y + 26);
+  return cv; }
+async function guardarArchivo(nombre, data, mime){ const fname = nombre.replace(/[\\/:*?"<>|]/g,'-');
+  let dl = null; try{ dl = window.claude?.use ? await window.claude.use('downloads') : null; }catch(e){}
+  if(dl){ try{ await dl.save({filename:fname, data}); toast('Listo: ' + fname); }catch(e){ if(e?.code!=='declined') toast('No se pudo descargar: ' + (e?.message||e?.code)); } return; }
+  try{ const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], {type:mime})); a.download = fname; document.body.appendChild(a); a.click(); a.remove(); }catch(e){ toast('La descarga no está disponible aquí'); } }
+function pdfDe(canvases){ const enc = new TextEncoder(), parts = [], offs = []; let len = 0; const add = b => { if(typeof b === 'string') b = enc.encode(b); parts.push(b); len += b.length; };
+  const n = canvases.length, obj = i => { offs[i] = len; add(i + ' 0 obj\n'); };
+  add('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n'); obj(1); add('<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+  obj(2); add('<< /Type /Pages /Count ' + n + ' /Kids [' + canvases.map((_, i) => (3 + i*3) + ' 0 R').join(' ') + '] >>\nendobj\n');
+  canvases.forEach((cv, i) => { const PW = 842, PH = 595, m = 20, sc = Math.min((PW - m*2)/cv.width, (PH - m*2)/cv.height), w = cv.width*sc, h = cv.height*sc, x = (PW - w)/2, y = PH - m - h;
+    const b64 = cv.toDataURL('image/jpeg', 0.92).split(',')[1], bin = atob(b64), img = new Uint8Array(bin.length); for(let j = 0; j < bin.length; j++) img[j] = bin.charCodeAt(j);
+    const pg = 3 + i*3, ct = pg + 1, im = pg + 2, cs = `q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${x.toFixed(2)} ${y.toFixed(2)} cm /I${i} Do Q`;
+    obj(pg); add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /I${i} ${im} 0 R >> >> /Contents ${ct} 0 R >>\nendobj\n`);
+    obj(ct); add(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream\nendobj\n`);
+    obj(im); add(`<< /Type /XObject /Subtype /Image /Width ${cv.width} /Height ${cv.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.length} >>\nstream\n`); add(img); add('\nendstream\nendobj\n'); });
+  const total = 3 + n*3, xref = len; add('xref\n0 ' + total + '\n0000000000 65535 f \n'); for(let i = 1; i < total; i++) add(String(offs[i]).padStart(10, '0') + ' 00000 n \n');
+  add('trailer\n<< /Size ' + total + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF');
+  const out = new Uint8Array(len); let o = 0; parts.forEach(p => { out.set(p, o); o += p.length; }); return out; }
+function frImprimir(rows, dias, ym){ if(!rows.length){ toast('No hay tripulantes en la lista'); return; }
+  const ov = document.createElement('div'); ov.style.cssText = 'position:fixed;inset:0;z-index:96;background:rgba(6,24,43,.55);display:flex;align-items:center;justify-content:center;padding:16px';
+  ov.innerHTML = `<div class="panel" style="width:min(560px,100%);max-height:90vh;display:flex;flex-direction:column;gap:.8rem"><h2>Imprimir francos · ${esc(ymLabel(ym))}</h2><p class="note">Elegí los tripulantes. Se genera el calendario del mes como se ve en el programa, para imprimir o mandar.</p>
+    <div class="ctrls"><button type="button" class="btn sm" id="piT">Todos</button><button type="button" class="btn sm" id="piN">Ninguno</button><input id="piQ" placeholder="Buscar" style="flex:1;min-width:8em"></div>
+    <div id="piL" style="overflow:auto;border:1px solid var(--shoal);border-radius:10px;padding:.3rem;min-height:120px">${rows.map((r, i) => `<label style="display:flex;gap:.5rem;align-items:center;padding:.3rem .4rem;color:var(--foam);font-size:.9rem;cursor:pointer"><input type="checkbox" value="${i}" checked> ${esc(r.p.nombre)} <span class="muted" style="margin-left:auto;font-size:.78rem">${convOf(r.p) ? esc(CONVENIOS[r.p.convenio].nombre) : ''}</span></label>`).join('')}</div>
+    <div class="ctrls"><button type="button" class="btn pri" id="piPdf">Descargar PDF</button><button type="button" class="btn" id="piPng">Descargar imagen</button><button type="button" class="btn" id="piX">Cerrar</button></div></div>`;
+  document.body.appendChild(ov); const q = s => ov.querySelector(s), cbs = () => [...ov.querySelectorAll('#piL input')];
+  const cerrar = () => ov.remove(); q('#piX').onclick = cerrar; ov.onclick = e => { if(e.target===ov) cerrar(); };
+  q('#piT').onclick = () => cbs().forEach(c => { if(!c.parentElement.hidden) c.checked = true; }); q('#piN').onclick = () => cbs().forEach(c => c.checked = false);
+  q('#piQ').oninput = () => { const t = fold(q('#piQ').value); cbs().forEach(c => c.parentElement.hidden = !!t && !fold(rows[+c.value].p.nombre).includes(t)); };
+  const elegidos = () => { const s = cbs().filter(c => c.checked).map(c => rows[+c.value]); if(!s.length) toast('Elegí al menos un tripulante'); return s; };
+  const nom = ext => `Francos ${ymLabel(ym)}.${ext}`;
+  q('#piPng').onclick = async () => { const s = elegidos(); if(!s.length) return; const cv = frCanvas(s, dias, ym); const bin = atob(cv.toDataURL('image/png').split(',')[1]), b = new Uint8Array(bin.length); for(let j = 0; j < bin.length; j++) b[j] = bin.charCodeAt(j); await guardarArchivo(nom('png'), b, 'image/png'); };
+  q('#piPdf').onclick = async () => { const s = elegidos(); if(!s.length) return; const P = 16, pages = []; for(let i = 0; i < s.length; i += P) pages.push(frCanvas(s.slice(i, i + P), dias, ym, s.length > P ? 'hoja ' + (i/P + 1) + ' de ' + Math.ceil(s.length/P) : ''));
+    await guardarArchivo(nom('pdf'), pdfDe(pages), 'application/pdf'); };
+}
+/* ---------- buscador y filtros del padrón ---------- */
+const PF = { q:'', conv:'', emb:'', cargo:'', lib:'', est:'' };
+function pFiltros(){ const bar = document.getElementById('pFil'); if(!bar) return; const hoy = today();
+  const barcos = new Map(); for(const s of S.salidas.values()) if(s.emb) for(const n of crewOf(s)){ const k = norm(n); if(!barcos.has(k)) barcos.set(k, new Set()); barcos.get(k).add(norm(s.emb)); }
+  const cargos = [...new Set([...S.personal.values()].map(p => (p.cargo||'').trim()).filter(Boolean))].sort();
+  const sel = (id, t, opts, v) => `<label>${t}<select id="${id}"><option value="">Todos</option>${opts.map(([k, l]) => `<option value="${esc(k)}" ${k===v?'selected':''}>${esc(l)}</option>`).join('')}</select></label>`;
+  bar.innerHTML = `<label style="flex:1;min-width:12em">Buscar<input id="pfQ" value="${esc(PF.q)}" placeholder="Nombre, DNI, teléfono…"></label>
+    ${sel('pfC', 'Convenio', [...Object.entries(CONVENIOS).map(([k, c]) => [k, c.nombre]), ['-', 'Sin convenio']], PF.conv)}
+    ${sel('pfE', 'Embarcación (salió en)', embNames().map(e => [norm(e), e]), PF.emb)}
+    ${cargos.length ? sel('pfG', 'Cargo', cargos.map(c => [c, c]), PF.cargo) : ''}
+    ${sel('pfL', 'Libreta', [['si', 'Embarcados hoy'], ['no', 'No embarcados hoy']], PF.lib)}
+    ${sel('pfS', 'Estado', [['a', 'Activos'], ['i', 'Inactivos']], PF.est)}<span class="note" id="pfN" style="padding-bottom:.6rem"></span>`;
+  const apply = () => { const q = fold(PF.q); let n = 0, t = 0;
+    document.querySelectorAll('tr.pr').forEach(tr => { const p = S.personal.get(tr.dataset.id); if(!p) return; t++;
+      const ok = (!q || fold([p.nombre, p.dni, p.telefono, p.cargo, p.libreta, p.email].join(' ')).includes(q))
+        && (!PF.conv || (PF.conv==='-' ? !convOf(p) : convOf(p)===PF.conv))
+        && (!PF.emb || (barcos.get(norm(p.nombre))||new Set()).has(PF.emb))
+        && (!PF.cargo || norm(p.cargo)===norm(PF.cargo))
+        && (!PF.lib || (PF.lib==='si') === !!embarqueEn(p, hoy))
+        && (!PF.est || (PF.est==='a') === (p.activo!==false));
+      tr.hidden = !ok; if(ok) n++; });
+    const c = document.getElementById('pfN'); if(c) c.textContent = n===t ? `${t} tripulantes` : `${n} de ${t} tripulantes`; };
+  const on = (id, k) => { const el = document.getElementById(id); if(el) el[id==='pfQ' ? 'oninput' : 'onchange'] = () => { PF[k] = el.value; apply(); }; };
+  on('pfQ', 'q'); on('pfC', 'conv'); on('pfE', 'emb'); on('pfG', 'cargo'); on('pfL', 'lib'); on('pfS', 'est'); apply(); }
 
 /* ---------- CONTRATOS: cupos y adicionales ---------- */
 function vContratos(app){
