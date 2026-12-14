@@ -29,7 +29,7 @@ a{color:inherit}
 [hidden]{display:none!important}
 button,input,select,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--signal);outline-offset:2px}
-.wrap{max-width:1320px;margin-inline:auto;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:none;margin-inline:auto;padding-left:max(2vw,16px,env(safe-area-inset-left,0px));padding-right:max(2vw,16px,env(safe-area-inset-right,0px))} .xbar{position:sticky;top:calc(59px + env(safe-area-inset-top,0px));z-index:15;overflow-x:auto;overflow-y:hidden;height:17px;margin-bottom:3px;background:var(--abyss);border-radius:6px} .xbar>div{height:1px} .xbar::-webkit-scrollbar{height:14px} .xbar::-webkit-scrollbar-track{background:var(--deep);border:1px solid var(--shoal);border-radius:8px} .xbar::-webkit-scrollbar-thumb{background:var(--mist);border-radius:8px;border:3px solid var(--deep)} .xbar::-webkit-scrollbar-thumb:hover{background:var(--signal)} .xbar[hidden]{display:none!important} @media (hover:none){.xbar{display:none!important}}
 .top{position:sticky;top:env(safe-area-inset-top,0px);z-index:50;background:color-mix(in srgb,var(--abyss) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--grid)}
 .top .wrap{display:flex;align-items:center;gap:1.2rem;height:58px}
 .brand{display:flex;align-items:baseline;gap:.5rem;text-decoration:none;flex:none}
@@ -1405,4 +1405,27 @@ boot();
 
 <script>if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
 <style>body{padding-top:env(safe-area-inset-top)}</style>
+<script>/* barra de desplazamiento horizontal arriba de las tablas anchas */
+(function(){
+  var ro=window.ResizeObserver?new ResizeObserver(function(es){es.forEach(function(e){upd(e.target.__xs||e.target)})}):null;
+  function upd(sc){var b=sc.__xb;if(!b)return;b.firstChild.style.width=sc.scrollWidth+'px';b.hidden=sc.scrollWidth<=sc.clientWidth+1;if(!b.hidden&&b.scrollLeft!==sc.scrollLeft)b.scrollLeft=sc.scrollLeft}
+  function add(sc){
+    if(sc.__xb||!sc.parentNode)return;
+    var b=document.createElement('div');b.className='xbar';b.hidden=true;b.setAttribute('aria-hidden','true');b.appendChild(document.createElement('div'));
+    sc.parentNode.insertBefore(b,sc);sc.__xb=b;
+    b.addEventListener('scroll',function(){if(sc.scrollLeft!==b.scrollLeft)sc.scrollLeft=b.scrollLeft});
+    sc.addEventListener('scroll',function(){if(b.scrollLeft!==sc.scrollLeft)b.scrollLeft=sc.scrollLeft});
+    if(ro){ro.observe(sc);var t=sc.firstElementChild;if(t){t.__xs=sc;ro.observe(t)}}
+    upd(sc);
+  }
+  function scan(){document.querySelectorAll('.scroll').forEach(function(sc){
+    if(sc.__xb&&sc.__xb.parentNode!==sc.parentNode){sc.__xb=null}
+    add(sc);upd(sc);
+    var t=sc.firstElementChild;if(ro&&t&&!t.__xs){t.__xs=sc;ro.observe(t)}
+  });
+  document.querySelectorAll('.xbar').forEach(function(b){var n=b.nextElementSibling;if(!n||!n.classList.contains('scroll')||n.__xb!==b)b.remove()})}
+  var q=0;function later(){if(!q){q=requestAnimationFrame(function(){q=0;scan()})}}
+  new MutationObserver(later).observe(document.body,{childList:true,subtree:true});
+  window.addEventListener('resize',later);scan();
+})();</script>
 </body></html>
