@@ -1575,7 +1575,7 @@ function vInformes(app){
   const rows = groupRows(list, RG); const t = agg(list);
   const embs = embNames().filter(e => filterSal({anio}).some(s=>norm(s.emb)===norm(e)));
   const mat = embs.map(e => { const l = filterSal({anio, emb:e}); return {e, m: MESES.map((_,i)=>l.filter(s=>s.fecha.slice(5,7)===pad(i+1)).reduce((a,s)=>a+calc(s).horas,0)), n:l.length, h:l.reduce((a,s)=>a+calc(s).horas,0)}; });
-  const adic = filterSal({anio, mes}).filter(s=>s.adicional);
+  const adic = filterSal({anio, mes}).filter(s=>s.adicional || adicOf(s));
   const label = mes ? `${MESES[+mes-1]} ${anio}` : `Año ${anio}`;
   app.innerHTML = `<div class="head"><div><h1>Informes</h1><p>${esc(label)}${F.emb?' · '+esc(F.emb):''}: ${t.n} salidas, ${hm(t.horas)} h de marcha, ${n0(t.litros)} l de combustible y ${money(t.costoTotal)} de costo total.</p></div>
     <div class="ctrls">${yearSel('iA', anio)}${mesSel('iM', mes)}${embSel('iE', F.emb)}<button class="btn pri" id="iX">Libro Excel del período</button></div></div>
@@ -1586,7 +1586,7 @@ function vInformes(app){
   <section class="sec"><h2 style="margin-bottom:.6rem">Horas de marcha: embarcación × mes, ${esc(anio)}</h2><div class="scroll"><table><thead><tr><th>Embarcación</th>${MES3.map(m=>`<th class="n">${m}</th>`).join('')}<th class="n">Total</th><th class="n">Salidas</th></tr></thead><tbody>
   ${mat.map(r=>`<tr><td style="white-space:nowrap"><i class="dot" style="background:${colorOf(r.e)}"></i>${esc(r.e)}</td>${r.m.map(h=>`<td class="n" style="${h?`background:color-mix(in srgb,${colorOf(r.e)} ${Math.min(55,10+h/Math.max(...r.m)*45)}%,transparent)`:''}">${h?hm(h):''}</td>`).join('')}<td class="n"><b>${hm(r.h)}</b></td><td class="n">${r.n}</td></tr>`).join('')}
   </tbody></table></div></section>
-  <section class="sec"><div class="head" style="margin-bottom:.6rem"><div><h2>Adicionales a cobrar</h2><p>Salidas marcadas con «adicional a cobrar» (ej. CRUX) en ${esc(label)}.</p></div><button class="btn" id="aX">Exportar adicionales</button></div>${tablaSalidas(adic)}</section>`;
+  <section class="sec"><div class="head" style="margin-bottom:.6rem"><div><h2>Adicionales a cobrar</h2><p>Salidas que pasan el cupo de un contrato (ver Contratos) o marcadas a mano con «adicional a cobrar» (ej. CRUX) en ${esc(label)}.</p></div><button class="btn" id="aX">Exportar adicionales</button></div>${tablaSalidas(adic)}</section>`;
   $('#iA').onchange = e => { F.anio = e.target.value; render(); }; $('#iM').onchange = e => { F.mes = e.target.value; render(); }; $('#iE').onchange = e => { F.emb = e.target.value; render(); };
   document.querySelectorAll('#pg button').forEach(b => b.onclick = () => { RG = b.dataset.g; render(); });
   $('#aX').onclick = () => exportBook(`Adicionales ${label}.xlsx`, [['Adicionales', rowsSalidas(adic)]]);
