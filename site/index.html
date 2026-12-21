@@ -471,7 +471,7 @@ async function bajar(){ let res; try{ res = await dbxApi('files/list_folder', {p
 let pendAplicar = false;
 async function sincro(forzar){ if(!conectado()){ estadoDbx(); return; } if(DBX.busy) return; DBX.busy = true;
   try{ if(saveP) guardarAhora(); const otros0 = Object.keys(DBX.otros).length; const ch = await bajar();
-    if(DBX.pend || (MINE.actualizado && !DBX.cfg.subido)){ await subir(); DBX.cfg.subido = true; saveDbx(); }
+    if(DBX.pend || (MINE.actualizado||0) > (DBX.cfg.subidoT||0)){ const tA = MINE.actualizado||0; await subir(); DBX.cfg.subido = true; DBX.cfg.subidoT = Math.max(DBX.cfg.subidoT||0, tA); saveDbx(); }
     DBX.estado = 'ok'; DBX.ultimo = new Date();
     if(ch || pendAplicar || forzar){ if(editing() && !forzar){ pendAplicar = true; } else { pendAplicar = false; aplicar(otros0 ? 'Datos actualizados con lo cargado en otro equipo' : 'Datos de Dropbox cargados'); } }
   }catch(e){ DBX.estado = (e.status === 401) ? 'auth' : 'off'; }
@@ -518,10 +518,10 @@ function vAjustesD(app){ vAjustes(app); const c = DBX.cfg;
     $('#dbOk').onclick = async () => { const code = $('#dbCode').value.trim(); if(!code) return; const b = $('#dbOk'); b.disabled = true; b.textContent = 'Conectando…';
       try{ const r = await fetch('https://api.dropboxapi.com/oauth2/token', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:new URLSearchParams({code, grant_type:'authorization_code', client_id:c.key, code_verifier:DBX.ver}).toString()});
         if(!r.ok) throw new Error(await r.text()); const j = await r.json(); c.refresh = j.refresh_token; c.access = j.access_token; c.exp = Date.now() + (j.expires_in||14400)*1000; DBX.ver = null; saveDbx();
-        const cs = await buscarCarpetas(); c.ruta = cs[0] || '/Hydra Operational Manager'; c.subido = false; saveDbx(); toast(cs.length ? 'Dropbox conectado: ' + c.ruta : 'Dropbox conectado'); render(); sincro(true);
+        const cs = await buscarCarpetas(); c.ruta = cs[0] || '/Hydra Operational Manager'; c.subido = false; c.subidoT = 0; saveDbx(); toast(cs.length ? 'Dropbox conectado: ' + c.ruta : 'Dropbox conectado'); render(); sincro(true);
       }catch(e){ b.disabled = false; b.textContent = 'Confirmar'; toast('El código no sirvió. Probá conectar de nuevo.'); } }; }
   if(paso === 'ok'){
-    $('#dbG').onclick = () => { let r = $('#dbR').value.trim().replace(/\/+$/,''); if(!r) return; if(!r.startsWith('/')) r = '/' + r; if(r !== c.ruta){ c.ruta = r; c.subido = false; DBX.otros = {}; DBX.revs = {}; saveOtros(); saveDbx(); } toast('Carpeta guardada'); sincro(true).then(render); };
+    $('#dbG').onclick = () => { let r = $('#dbR').value.trim().replace(/\/+$/,''); if(!r) return; if(!r.startsWith('/')) r = '/' + r; if(r !== c.ruta){ c.ruta = r; c.subido = false; c.subidoT = 0; DBX.otros = {}; DBX.revs = {}; saveOtros(); saveDbx(); } toast('Carpeta guardada'); sincro(true).then(render); };
     $('#dbB').onclick = async () => { const l = $('#dbList'); l.style.display = ''; l.innerHTML = '<p class="note">Buscando…</p>'; const cs = await buscarCarpetas();
       l.innerHTML = cs.length ? cs.map(x => `<button type="button" class="btn sm" data-r="${esc(x)}" style="margin:.2rem .3rem .2rem 0">${esc(x)}</button>`).join('') : '<p class="note">No encontré ninguna carpeta con «equipos». Si las compus todavía no eligieron carpeta, dejá «/Hydra Operational Manager» y en las compus elegí la carpeta raíz de Dropbox.</p>';
       l.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { $('#dbR').value = b.dataset.r; }); };
